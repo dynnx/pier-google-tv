@@ -162,6 +162,23 @@ export function torrentsDisabled(): boolean {
   }
 }
 
+/** Somebody said yes, for good, to connecting straight to the other people in a torrent. */
+export function directTorrentAgreed(): boolean {
+  try {
+    const raw = readActiveSettingsRaw();
+    if (!raw) return false;
+    const saved = JSON.parse(raw) as { p2pAutoConsent?: boolean; streamMode?: string };
+    return saved.p2pAutoConsent === true || saved.streamMode === "p2p";
+  } catch {
+    return false;
+  }
+}
+
+/** With a debrid account, what debrid can't play goes to a direct connection only after a yes. */
+export function mayGoDirect(debrids: readonly unknown[]): boolean {
+  return debrids.length === 0 || directTorrentAgreed();
+}
+
 export function directTorrentEnabled(): boolean {
   if (torrentsDisabled()) return false;
   if (remoteStreamServerUrl()) return true;

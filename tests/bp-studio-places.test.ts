@@ -28,7 +28,14 @@ test("the pages stand in the agreed order", () => {
   assert.deepEqual(bpMenuPlaces([...every].reverse()), {
     search: ["search"],
     pinned: ["home", "movies", "shows", "anime", "manga", "discover", "live", "sports"],
-    library: ["library", "more-books", "more-audiobooks", "collections", "more-calendar"],
+    library: [
+      "library",
+      "more-downloads",
+      "more-books",
+      "more-audiobooks",
+      "collections",
+      "more-calendar",
+    ],
     more: [
       "more-kids",
       "more-sites",
@@ -61,7 +68,7 @@ test("a hidden page leaves no gap behind", () => {
   const places = bpMenuPlaces(every.filter((kind) => kind !== "manga" && kind !== "more-books"));
   assert.ok(!places.pinned.includes("manga"));
   assert.equal(places.pinned[4], "discover");
-  assert.equal(places.library[1], "more-audiobooks");
+  assert.equal(places.library[2], "more-audiobooks");
 });
 
 test("the menu opens on the row of the page that is open", () => {
@@ -73,4 +80,20 @@ test("the menu opens on the row of the page that is open", () => {
   // A room this profile has no row for lights More, and a page of no room lights Home.
   assert.equal(bpNavActive(["home", "more-kids"], ["home", "more"]), "more");
   assert.equal(bpNavActive(["person"], every), "home");
+});
+
+test("a saved order moves the pages it names inside their group", () => {
+  const places = bpMenuPlaces(every, ["sports", "movies", "addons", "kids"]);
+  assert.deepEqual(places.pinned, [
+    "home",
+    "sports",
+    "shows",
+    "anime",
+    "manga",
+    "discover",
+    "live",
+    "movies",
+  ]);
+  assert.deepEqual(places.more.slice(0, 3), ["more-addons", "more-sites", "more-kids"]);
+  assert.equal(places.more.at(-1), "more");
 });

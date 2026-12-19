@@ -23,6 +23,7 @@ import {
   type OwnServerKind,
 } from "@/lib/own-servers/store";
 import { BpAddonActions } from "../addons/bp-addon-dialogs";
+import { BpCommunityRoom } from "../addons/bp-community";
 import { BpActionRow } from "../bp-action-row";
 import { BpConfirm } from "../bp-confirm";
 import { useBpT } from "../bp-i18n";
@@ -68,6 +69,7 @@ export function BpBookSources({
   const [acting, setActing] = useState<EBookSource | null>(null);
   const [removing, setRemoving] = useState<EBookSource | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [community, setCommunity] = useState(false);
   const root = bpRootElement();
   const address = (source: EBookSource) =>
     isOwnServerSource(source.kind) ? shownAddress(source.location) : source.location;
@@ -81,7 +83,7 @@ export function BpBookSources({
           note ?? t("Free libraries, your own server, and book websites you add as an extension.")
         }
         status={message}
-        hidden={!!form}
+        hidden={!!form || community}
         returnKey={returnKey}
         onBack={onBack}
       >
@@ -134,6 +136,16 @@ export function BpBookSources({
             onPress={() => setForm({ kind: own.kind })}
           />
         ))}
+        {!fromExtensions && !locked && (
+          <BpActionRow
+            index={rows++}
+            restoreKey="book-community"
+            name={t("Community add-ons")}
+            note={t("Made by other people, not by Pier.")}
+            action={t("Open")}
+            onPress={() => setCommunity(true)}
+          />
+        )}
         {!fromExtensions && (
           <BpActionRow
             index={rows++}
@@ -145,6 +157,14 @@ export function BpBookSources({
           />
         )}
       </BpRoom>
+      {community && (
+        <BpCommunityRoom
+          place="tv-books"
+          kinds={["books"]}
+          returnKey="book-community"
+          onBack={() => setCommunity(false)}
+        />
+      )}
       {form && (
         <BpServerForm
           kind={form.kind}

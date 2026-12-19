@@ -1,7 +1,8 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useSettings } from "@/lib/settings";
-import { fireWebhook, hasDesktopNotifyPermission, sendDesktopNotification } from "@/lib/calendar";
-import { startsIn, useLiveAlerts, useTeamReminders } from "./sports-alert-loops";
+import { fireWebhook } from "@/lib/calendar";
+import { sendSportsAlert } from "@/lib/sports/alert-sink";
+import { startsIn, useLiveAlerts, useScoreAlerts, useTeamReminders } from "./sports-alert-loops";
 import { getUiLanguage } from "@/lib/i18n/store";
 import { readSportsReminders, saveSportsReminder } from "@/lib/sports/reminders";
 import { dueReminderChannels, reminderMessage } from "@/lib/sports/reminder-state";
@@ -13,7 +14,7 @@ import {
 
 /** Local reminders intentionally run only while Harbor is open. No credentials are copied
  * into reminder storage, and a successful destination is not retried with a failed peer. */
-export function SportsReminderLoop() {
+export function SportsReminderLoop({ scores = false }: { scores?: boolean }) {
   const { settings } = useSettings();
   const current = useRef(settings.webhooks);
   current.current = settings.webhooks;
@@ -24,6 +25,7 @@ export function SportsReminderLoop() {
   );
   useTeamReminders(consent.status === "accepted");
   useLiveAlerts(consent.status === "accepted");
+  useScoreAlerts(scores && consent.status === "accepted");
   useEffect(() => {
     if (consent.status !== "accepted") return;
     const controller = new AbortController();
@@ -47,12 +49,10 @@ export function SportsReminderLoop() {
           const result =
             channel === "desktop"
               ? {
-                  ok:
-                    (await hasDesktopNotifyPermission()) &&
-                    (await sendDesktopNotification(
-                      latest.name,
-                      `${startsIn(latest.startMs)} · ${latest.league}`,
-                    )),
+                  ok: await sendSportsAlert({
+                    title: latest.name,
+                    body: `${startsIn(latest.startMs)} · ${latest.league}`,
+                  }),
                 }
               : await fireWebhook(
                   channel,

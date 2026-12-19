@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.util.Rational
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -37,6 +38,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 /**
  * Plays video with ExoPlayer on a surface behind Harbor's page, which turns
@@ -92,6 +94,8 @@ class HarborPlayer(private val activity: MainActivity, private val web: WebView)
         else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
       }
       "stop" -> release()
+      // A book being read aloud has no player to keep the television on.
+      "awake" -> if (exo == null) activity.keepScreenOn(m.getBoolean("on"))
       "can" -> send(JSONObject().put("t", "can").put("uhd", plays4k()))
     }
   }
@@ -160,9 +164,11 @@ class HarborPlayer(private val activity: MainActivity, private val web: WebView)
 
     exo = player
     view = surface
-    val item = MediaItem.Builder().setUri(Uri.parse(url))
+    // A saved film is a path, in which "#", "%" and "?" are only letters.
+    val from = if (url.startsWith("/")) Uri.fromFile(File(url)) else Uri.parse(url)
+    val item = MediaItem.Builder().setUri(from)
     m.optString("mime").takeIf { it.isNotEmpty() }?.let { item.setMimeType(it) }
-    val from = m.optLong("ms", 0)
+    val at = m.optLong("ms", 0)
     // Some sites keep picture and sound in two files. They are played as one.
     val sound = m.optString("sound")
     if (sound.isNotEmpty()) {
@@ -171,8 +177,8 @@ class HarborPlayer(private val activity: MainActivity, private val web: WebView)
         sources.createMediaSource(item.build()),
         sources.createMediaSource(MediaItem.fromUri(sound)),
       )
-      player.setMediaSource(both, from)
-    } else if (from > 0) player.setMediaItem(item.build(), from) else player.setMediaItem(item.build())
+      player.setMediaSource(both, at)
+    } else if (at > 0) player.setMediaItem(item.build(), at) else player.setMediaItem(item.build())
     player.playWhenReady = m.optBoolean("play", false)
     player.prepare()
     main.post(tick)
@@ -185,6 +191,15 @@ class HarborPlayer(private val activity: MainActivity, private val web: WebView)
         .any { it.hardwareAccelerated && it.isVideoSizeAndRateSupportedV21(3840, 2160, 24.0) }
     }
   }.getOrDefault(true)
+
+  fun isPlaying(): Boolean = exo?.isPlaying == true
+
+  /** The picture's shape as Android accepts it for a small window, null without a video. */
+  fun shape(): Rational? {
+    val size = exo?.videoSize?.takeIf { it.width > 0 && it.height > 0 } ?: return null
+    val ratio = (size.width * size.pixelWidthHeightRatio / size.height).coerceIn(0.42f, 2.38f)
+    return Rational((ratio * 1000).toInt(), 1000)
+  }
 
   fun pause() {
     exo?.let { it.pause(); state() }

@@ -2,12 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { resetHomeRows } from "../src/lib/home-customization";
 import type { StreamingService } from "../src/lib/settings";
-import {
-  bpChristmasPlace,
-  bpRowMix,
-  bpStreamingTab,
-  CHRISTMAS_ROW,
-} from "../src/views/big-picture/bp-home-mix";
+import { bpRowMix, bpStreamingTab } from "../src/views/big-picture/bp-home-mix";
 import { safeHomeRows } from "../src/views/big-picture/bp-home-rows";
 import {
   bpAnimeAired,
@@ -25,21 +20,6 @@ test("each row keeps its key and gets the cards the Mixed Home gives it", () => 
   assert.equal(bpRowMix("anime-upcoming"), "days");
   for (const key of ["anime-popular", "tmdb-trending", "addon:x:y", "constructor"])
     assert.equal(bpRowMix(key), "posters", key);
-});
-
-test("Christmas Picks stands under Streaming until it is moved, and stays hidden when hidden", () => {
-  const saved = resetHomeRows();
-  const catalog = ["trending", "popular"];
-  assert.deepEqual(bpChristmasPlace(saved, catalog), { after: null });
-  assert.deepEqual(
-    bpChristmasPlace({ ...saved, order: ["trending", CHRISTMAS_ROW, "popular"] }, catalog),
-    { after: "trending" },
-  );
-  assert.deepEqual(
-    bpChristmasPlace({ ...saved, order: ["popular", "gone", CHRISTMAS_ROW] }, catalog),
-    { after: "popular" },
-  );
-  assert.equal(bpChristmasPlace({ ...saved, hidden: [CHRISTMAS_ROW] }, catalog), null);
 });
 
 test("one Streaming row shows the services that are on and keeps every saved choice", () => {

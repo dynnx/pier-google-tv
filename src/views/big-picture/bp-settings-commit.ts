@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { setUiLanguage, type UiLanguage } from "@/lib/i18n";
 import { useSettings, type StreamingService } from "@/lib/settings";
 import { declineSportsConsent, resetSportsConsent } from "@/lib/sports/consent";
+import { setAskWhoInterval } from "@/lib/settings/ask-who";
 import type { Settings } from "@/lib/settings/types";
 import { SFX } from "@/lib/sfx";
 import { sublingTvPatch } from "@/lib/subling/tv/config";
@@ -119,6 +120,18 @@ export function useBpSettingsWriter(): BpSettingsWriter {
         update({ autoPlayNextEpisode: on });
         return;
       }
+      if (id === "torrents") {
+        update({ torrentsDisabled: !on });
+        return;
+      }
+      if (id === "torrentsDirect") {
+        update({ directTorrentStream: on });
+        return;
+      }
+      if (id === "pipOnHome") {
+        update({ pipOnHome: on });
+        return;
+      }
       if (id === "instantPlay") {
         update({ instantPlay: on });
         return;
@@ -160,6 +173,23 @@ export function useBpSettingsWriter(): BpSettingsWriter {
         update({ studioMenuStyle: value === "floating" ? "floating" : "classic" });
         return;
       }
+      if (id === "festiveCountdown") {
+        update({ festiveCountdown: on });
+        return;
+      }
+      if (id === "festiveSnow") {
+        update({ festiveSnow: on });
+        return;
+      }
+      if (id === "festivePalette") {
+        update({ festivePalette: on });
+        return;
+      }
+      if (id === "christmasBanner") {
+        const was = settings.christmasBanner;
+        update({ christmasBanner: !on ? "disabled" : was && was !== "disabled" ? was : "small" });
+        return;
+      }
       if (id === "menuCollapse") {
         update(bpMenuCollapsePatch(settings, studio, on));
         return;
@@ -186,9 +216,17 @@ export function useBpSettingsWriter(): BpSettingsWriter {
         SFX.setTheme(next);
         return;
       }
+      if (id === "askWho") {
+        setAskWhoInterval(update, on ? "launch" : "never");
+        return;
+      }
       if (id === "sportsTab") {
         if (on) resetSportsConsent();
         else declineSportsConsent();
+        return;
+      }
+      if (id === "sportsTeamReminders" || id === "sportsScoreAlerts") {
+        update({ [id]: on });
         return;
       }
       if (id === "controller") {

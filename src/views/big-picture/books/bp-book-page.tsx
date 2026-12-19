@@ -3,8 +3,10 @@ import { createPortal } from "react-dom";
 import { BookOpen } from "lucide-react";
 import type { EBook } from "@/lib/ebook/api";
 import { copyNames, nextCopy } from "@/lib/ebook/mixed-library";
-import { sourceEBookChapters, sourceEBookDetail, type EBookChapter } from "@/lib/ebook/providers";
+import { sourceEBookDetail, type EBookChapter } from "@/lib/ebook/providers";
 import { loadEBookResume } from "@/lib/ebook/reader-state";
+import { bookChapters, removeSavedBook, saveBook, useBookSaving } from "@/lib/ebook/saved-books";
+import { isAndroidTv } from "@/lib/platform";
 import { BpActionRow } from "../bp-action-row";
 import { useBpT } from "../bp-i18n";
 import { BpChip, BpChipRow } from "../bp-library-chips";
@@ -119,7 +121,7 @@ export function BpBookPage({
       setMoved(names[copies.indexOf(copy)] ?? copy.providerName ?? "");
       setCopy(next);
     };
-    sourceEBookChapters(copy.id).then((list) => {
+    bookChapters(copy.id).then((list) => {
       if (!list.length && copies.length > 1) lost();
       else if (!gone) setChapters(list);
     }, lost);
@@ -150,6 +152,22 @@ export function BpBookPage({
       setMoved(null);
       setAttempt((n) => n + 1);
     } else if (total) read(Math.max(0, here), here < 0);
+  };
+
+  // Only a television keeps books here; saving goes on while another page is open.
+  const saving = useBookSaving(copy.id);
+  const canSave = isAndroidTv() && total > 0;
+  const saveLabel =
+    saving.status === "saved"
+      ? t("Remove from this TV")
+      : saving.status === "saving"
+        ? `${t("Saving")} ${saving.done}/${saving.total || total}`
+        : saving.status === "failed"
+          ? `${t("Failed")} · ${t("Try again")}`
+          : t("Save offline");
+  const pressSave = () => {
+    if (saving.status === "saved" || saving.status === "saving") removeSavedBook(copy.id);
+    else if (chapters) saveBook({ ...book, books: undefined }, chapters);
   };
 
   const from = t("From {source}", { source: names[copies.indexOf(copy)] ?? "" });
@@ -206,6 +224,11 @@ export function BpBookPage({
                       {t("Start from the beginning")}
                     </BpsButton>
                   )}
+                  {canSave && (
+                    <BpsButton restoreKey="book-page:save" onSelect={pressSave}>
+                      {saveLabel}
+                    </BpsButton>
+                  )}
                   {copies.length > 1 && (
                     <BpsButton restoreKey="book-page:source" onSelect={() => setPicking(true)}>
                       {from}
@@ -228,6 +251,9 @@ export function BpBookPage({
                       restoreKey="book-page:start"
                       onSelect={() => read(0, true)}
                     />
+                  )}
+                  {canSave && (
+                    <BpChip label={saveLabel} restoreKey="book-page:save" onSelect={pressSave} />
                   )}
                   {copies.length > 1 && (
                     <BpChip

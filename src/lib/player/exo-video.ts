@@ -92,6 +92,11 @@ port()?.addEventListener?.("message", (event) => {
 });
 port()?.postMessage(JSON.stringify({ c: "can" }));
 
+/** Keeps the television from going to its screensaver while a book is read aloud. */
+export function keepTvAwake(on: boolean): void {
+  port()?.postMessage(JSON.stringify({ c: "awake", on }));
+}
+
 /** Whether the device has a decoder for video above Full HD. */
 export function playsUhd(): boolean {
   return uhd;

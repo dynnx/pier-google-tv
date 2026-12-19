@@ -46,6 +46,8 @@ import { TraktProvider } from "@/lib/trakt/provider";
 import { ViewProvider, useView } from "@/lib/view";
 import { PhoneLink } from "./phone/bp-phone-link";
 import { BpUpdateWatch } from "./bp-update-watch";
+import { BpSportsAlerts } from "./sports/bp-sports-alerts";
+import { BpTvKeeper } from "./bp-tv-keeper";
 import { SyncHost } from "./phone/sync-host";
 import { SublingTvEngine } from "./subling/subling-tv-engine";
 import { BpErrorBoundary } from "./bp-error-boundary";
@@ -147,6 +149,8 @@ function BpTvRoot() {
       <PhoneLink />
       <SublingTvEngine />
       <BpUpdateWatch />
+      <BpSportsAlerts />
+      <BpTvKeeper playing={!!player} />
       {player && (
         <Suspense fallback={null}>
           <PlayerView

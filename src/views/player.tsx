@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { writePlayerPrefs } from "@/lib/player-prefs";
 import { nextAudioTrack, stepSubFontSize, trackDisplayName } from "@/lib/player/track-cycle";
+import { youtubeFrameId } from "@/lib/player/youtube-frame";
 import { SportsDockControls } from "./sports/dock-controls";
 import { useDockDrag, type DockSpot } from "./sports/use-dock-drag";
 import { readEmbedRect } from "@/lib/player/embed-rect";
@@ -2178,6 +2179,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
       {sourceError && !docked && (
         <SourceErrorCard
           error={sourceError}
+          reason={youtubeFrameId(src.url) ? snap.errorMessage : null}
           onlySource={onlySource}
           onChoose={() => {
             clearSourceError();

@@ -3,6 +3,7 @@ import { CategoryGrid } from "./category-grid";
 import { AddonSpotlight } from "./addon-spotlight";
 import { LazyReveal } from "./lazy-reveal";
 import { SyncNudge } from "./sync-nudge";
+import { WorksWith } from "./works-with";
 
 export function DiscoverPane({
   onOpen,
@@ -21,6 +22,7 @@ export function DiscoverPane({
     <div className="flex flex-col gap-12">
       <SyncNudge authKey={authKey} />
       <AddonSpotlight installedIds={installedIds} onOpen={onOpen} onChange={onRefetch} />
+      <WorksWith />
       <CommunityAddonsRail installedIds={installedIds} onChange={onRefetch} onOpen={onOpen} />
       <LazyReveal minHeight={220}>
         <CategoryGrid onCategorySelect={onCategorySelect} />

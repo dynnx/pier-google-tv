@@ -323,6 +323,7 @@ export function parseStoredSettings(raw: string | null): {
     parsed.sportsOnlyMyTeams = parsed.sportsOnlyMyTeams === true;
     parsed.sportsHideScores = parsed.sportsHideScores === true;
     parsed.sportsTeamReminders = parsed.sportsTeamReminders === true;
+    parsed.sportsScoreAlerts = parsed.sportsScoreAlerts !== false;
     if (
       typeof parsed.songIdAiModel === "string" &&
       RETIRED_GEMINI.has(parsed.songIdAiModel.trim())

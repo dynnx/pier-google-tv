@@ -496,6 +496,13 @@ const ja: Record<string, string> = {
   ...readerPlugins,
   ...menuPosition,
   ...googleTvStudio,
+  ...googleTvLink,
+  ...googleTvOffline,
+  ...worksWith,
+  ...community,
+  ...homeOnTv,
+  ...youtubePlayer,
+  ...googleTvBooks,
 };
 
 export default ja;
@@ -508,3 +515,10 @@ import videoSites from "./ja/video-sites";
 import readerPlugins from "./ja/reader-plugins";
 import menuPosition from "./ja/menu-position";
 import googleTvStudio from "./ja/google-tv-studio";
+import googleTvLink from "./ja/google-tv-link";
+import googleTvOffline from "./ja/google-tv-offline";
+import worksWith from "./ja/works-with";
+import community from "./ja/community";
+import homeOnTv from "./ja/home-on-tv";
+import youtubePlayer from "./ja/youtube-player";
+import googleTvBooks from "./ja/google-tv-books";

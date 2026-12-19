@@ -4,7 +4,6 @@ import { ServiceLogo } from "@/components/service-logo";
 import type { StreamingService } from "@/lib/settings";
 import type { Settings } from "@/lib/settings/types";
 import type { BpCategory, BpCatId, BpControl, BpPane, BpT } from "./bp-settings-catalog";
-import { BpHomeRowsGroup } from "./bp-home-rows-group";
 import { BpSettingsPreview } from "./bp-settings-pane";
 import { BP_CAT_ICON, BP_SUB_SIZE_PX, bpIsToggle, bpMultiValue } from "./bp-settings-parts";
 import { BpsPageHeader, BpsSettingsGroup, BpsSettingsRow, bpsFocus } from "./studio";
@@ -201,7 +200,6 @@ export function BpSettingsStudio({
                   />
                 ))}
               </BpsSettingsGroup>
-              {view.cat === "home" && <BpHomeRowsGroup />}
             </>
           )}
         </div>

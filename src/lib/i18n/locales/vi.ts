@@ -496,6 +496,13 @@ const vi: Record<string, string> = {
   ...readerPlugins,
   ...menuPosition,
   ...googleTvStudio,
+  ...googleTvLink,
+  ...googleTvOffline,
+  ...worksWith,
+  ...community,
+  ...homeOnTv,
+  ...youtubePlayer,
+  ...googleTvBooks,
 };
 
 export default vi;
@@ -508,3 +515,10 @@ import videoSites from "./vi/video-sites";
 import readerPlugins from "./vi/reader-plugins";
 import menuPosition from "./vi/menu-position";
 import googleTvStudio from "./vi/google-tv-studio";
+import googleTvLink from "./vi/google-tv-link";
+import googleTvOffline from "./vi/google-tv-offline";
+import worksWith from "./vi/works-with";
+import community from "./vi/community";
+import homeOnTv from "./vi/home-on-tv";
+import youtubePlayer from "./vi/youtube-player";
+import googleTvBooks from "./vi/google-tv-books";

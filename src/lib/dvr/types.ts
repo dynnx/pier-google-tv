@@ -18,4 +18,16 @@ export type DvrStartArgs = {
   durationSec: number;
   channelName: string;
   programTitle: string | null;
+  /** What the channel wants to be asked with. Only used on a TV. */
+  headers?: Record<string, string>;
+};
+
+/** A show that will be recorded when it starts. Only on a TV. */
+export type DvrPlan = {
+  id: string;
+  startMs: number;
+  endMs: number;
+  show: DvrStartArgs;
+  /** Why it was not recorded, once that is certain. */
+  missed?: string | null;
 };

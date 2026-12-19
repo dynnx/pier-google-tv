@@ -6,17 +6,13 @@ import { useSettings } from "@/lib/settings";
 import { useScrollMemory, useView } from "@/lib/view";
 import { layoutHasGlobalBack } from "@/lib/theme";
 import type { Meta } from "@/lib/cinemeta";
-import { tmdbDiscover, tmdbCollection } from "@/lib/providers/tmdb";
-import { fetchTraktList } from "@/lib/trakt/lists";
-import { hydrateTraktItems } from "@/lib/trakt/hydrate";
+import { nativeFetcher } from "@/lib/custom-source-fetch";
 import { BackToTop } from "@/components/back-to-top";
 import { PickCard } from "@/components/pick-card";
 import { Row, usePosterRow, TV_CARD_MIN } from "@/components/row";
 import {
   folderLayout,
-  tmdbSourceParams,
   updateSourceFolder,
-  type NativeSource,
   type SourceFolder,
 } from "@/lib/custom-sources";
 import { gatherCatalogAddons, createAddonCatalogFetcher } from "@/lib/addons";
@@ -29,35 +25,6 @@ type HubSource = {
   title: string;
   fetcher: (page: number, loaded?: number) => Promise<Meta[]>;
 };
-
-function nativeFetcher(source: NativeSource, tmdbKey: string | undefined) {
-  if (source.provider === "tmdb") {
-    return async (page: number): Promise<Meta[]> => {
-      if (!tmdbKey) return [];
-      if (source.tmdbSourceType === "COLLECTION" && source.tmdbId) {
-        if (page > 1) return [];
-        const collection = await tmdbCollection(tmdbKey, Number(source.tmdbId));
-        return collection?.parts || [];
-      }
-      if (source.tmdbSourceType === "DISCOVER" || source.tmdbSourceType === "COMPANY") {
-        return tmdbDiscover(
-          tmdbKey,
-          source.mediaType.toLowerCase() as "movie" | "tv",
-          tmdbSourceParams(source, page),
-        );
-      }
-      return [];
-    };
-  }
-  if (source.provider === "trakt" && source.traktListId) {
-    return async (page: number): Promise<Meta[]> => {
-      if (!tmdbKey) return [];
-      const items = await fetchTraktList(source.traktListId!, page, 20);
-      return hydrateTraktItems(items, tmdbKey);
-    };
-  }
-  return null;
-}
 
 function FolderHubGridTab({ fetcher }: { fetcher: HubSource["fetcher"] }) {
   const { settings } = useSettings();
@@ -188,7 +155,7 @@ function FolderHubRow({ source, scrollKey }: { source: HubSource; scrollKey: str
     return () => {
       active = false;
     };
-  }, [source, inView]);
+  }, [source.fetcher, inView]);
 
   if (items === null) {
     return (
@@ -245,11 +212,14 @@ export function FolderHubView({
     folder.layout ??
     "CLASSIC";
 
-  const sources = useMemo<HubSource[]>(() => {
+  const loadAddons = useMemo(() => {
+    let addons: ReturnType<typeof gatherCatalogAddons> | null = null;
+    return () => (addons ??= gatherCatalogAddons(authKey));
+  }, [authKey]);
+
+  const listed = useMemo<HubSource[]>(() => {
     const tmdbKey = settings.tmdbKey;
     const out: HubSource[] = [];
-    let addons: ReturnType<typeof gatherCatalogAddons> | null = null;
-    const loadAddons = () => (addons ??= gatherCatalogAddons(authKey));
     folder.sources?.forEach((source, index) => {
       const fetcher = nativeFetcher(source, tmdbKey);
       if (fetcher) {
@@ -259,7 +229,7 @@ export function FolderHubView({
     folder.catalogSources?.forEach((source, index) => {
       out.push({
         id: `catalog-${index}`,
-        title: source.catalogId,
+        title: "",
         fetcher: async (page, loaded) => {
           const addon = (await loadAddons()).find((a) => a.manifest.id === source.addonId);
           if (!addon) return [];
@@ -272,7 +242,36 @@ export function FolderHubView({
       });
     });
     return out;
-  }, [folder, settings.tmdbKey, authKey]);
+  }, [folder, settings.tmdbKey, loadAddons]);
+
+  // The folder only knows a list's id ("top"), its name is in the add-on.
+  const [listNames, setListNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const wanted = folder.catalogSources ?? [];
+    if (!wanted.length) return;
+    let live = true;
+    const named = (addons: Awaited<ReturnType<typeof gatherCatalogAddons>>) => {
+      if (!live) return;
+      const names: Record<string, string> = {};
+      wanted.forEach((source, index) => {
+        const addon = addons.find((a) => a.manifest.id === source.addonId);
+        const list = addon?.manifest.catalogs?.find(
+          (c) => c.id === source.catalogId && c.type === source.type,
+        );
+        names[`catalog-${index}`] = list?.name || addon?.manifest.name || folder.title;
+      });
+      setListNames(names);
+    };
+    loadAddons().then(named, () => named([]));
+    return () => {
+      live = false;
+    };
+  }, [folder, loadAddons]);
+
+  const sources = useMemo(
+    () => listed.map((s) => (s.title ? s : { ...s, title: listNames[s.id] ?? "" })),
+    [listed, listNames],
+  );
 
   const currentTab = activeTab ?? sources[0]?.id ?? null;
   const currentSource = sources.find((s) => s.id === currentTab) ?? sources[0] ?? null;

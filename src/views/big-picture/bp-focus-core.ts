@@ -1,4 +1,5 @@
 import { SFX } from "@/lib/sfx";
+import { hasPanels, inSightOfPanel } from "./bp-home-panels";
 import { bpMenuLeft, bpMenuOpening, bpMenuPanel } from "./bp-menu-side";
 import { bpSafeAreaPx } from "./bp-safe-area";
 import { publishBpTarget } from "./bp-focus-meta";
@@ -772,7 +773,9 @@ export function bpRailStep(from: HTMLElement, dir: BpDir): BpRailPick | null {
     const target = rail.querySelector<HTMLElement>(`[data-bp-rail-row="${i}"]`);
     if (!target) return null;
     const revert = revealBpRows(target);
-    const all = measureFocusables(target);
+    const panels = hasPanels(target);
+    const measured = measureFocusables(target);
+    const all = panels ? inSightOfPanel(measured) : measured;
     if (all.length === 0) {
       revert();
       continue;
@@ -782,7 +785,8 @@ export function bpRailStep(from: HTMLElement, dir: BpDir): BpRailPick | null {
     const chosen = all.filter((c) => c.el.getAttribute("aria-selected") === "true");
     const cells = cards.length > 0 ? cards : chosen.length > 0 ? chosen : all;
     const section = target.matches(ROW) ? target : target.querySelector<HTMLElement>(ROW);
-    const rowKey = section?.dataset.bpRowKey ?? "";
+    // Side by side tiles have a memory each, and only the first would be asked for its own.
+    const rowKey = panels ? "" : (section?.dataset.bpRowKey ?? "");
     const best = bpRailCell(cells, rowKey, from) ?? cells[0];
     anchorX = best.rect.cx;
     return { el: best.el, revert };

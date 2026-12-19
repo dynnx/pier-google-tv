@@ -65,6 +65,7 @@ const NAMES =
   pauseListStatusOnPause animeFavoriteGenres animeExcludeOrigins animeHideWatchedPicks
   animeAnilistRowsHidden animeMalRowsHidden calendarSource calendarPosterSize customCalendar
   sportsShowOdds sportsMainSports sportsHideScores sportsTeamReminders
+  sportsScoreAlerts
   mangaEnabled mangaChapterAlerts gameAgeRatingAgency gameArtworkSelection gameArtworkScreenshots
   gameArtworkCoverIcon songCardStyle songCardDetails musicSeekThumb musicSeekThumbHover
   musicSpeedPresets togetherShareCursors togetherGuestsPick togetherHostOnlyControls
@@ -78,14 +79,21 @@ type Rows = Settings["homeRows"];
 /** Own collections can hold the address of an add-on, and that can hold a key. */
 function outward(name: keyof Settings, value: unknown): Json {
   if (name !== "homeRows") return (value ?? null) as Json;
-  const { customSources: _kept, ...rest } = value as Rows;
+  // Added rows and tiles travel under keys of their own (home-layout.ts).
+  const { customSources: _kept, tiles: _tiles, tilesOn: _on, ...rest } = value as Rows;
   return rest as unknown as Json;
 }
 
 function inward(name: keyof Settings, value: Json, settings: Settings): unknown {
-  return name === "homeRows"
-    ? { ...(value as object), customSources: settings.homeRows.customSources }
-    : value;
+  if (name !== "homeRows") return value;
+  const { customSources, tiles, tilesOn } = settings.homeRows;
+  return {
+    ...(value as object),
+    customSources,
+    // Set even when there are none, so what an older app sent can't come back with them.
+    tiles,
+    tilesOn,
+  };
 }
 
 const kind = (value: unknown): string =>

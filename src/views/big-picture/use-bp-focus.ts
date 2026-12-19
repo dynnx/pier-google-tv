@@ -12,6 +12,7 @@ import {
 } from "./bp-restore";
 import { bpGuideHandledKey } from "./bp-guide-key";
 import { bpSameLine, isBpNavJumpKey } from "./bp-logic";
+import { bpPanelAcross } from "./bp-home-panels";
 import { bpPressOff, bpPressOn } from "./bp-press";
 import { bpSeeAllEnter, bpSeeAllExit, isBpRowSeeAll } from "./bp-row-see-all";
 import { bpOnboardHandledKey } from "./onboarding/bp-onboard-key";
@@ -315,14 +316,20 @@ export function useBpFocusRoot(params: {
         if (bpMenuLeft() && bpInChrome(from)) {
           return dir === navDir ? null : backToPage(root, pool, { dir });
         }
-        if (isBpRowSeeAll(from)) return bpSeeAllExit(from, dir, isRtl);
+        if (isBpRowSeeAll(from))
+          return bpSeeAllExit(from, dir, isRtl) ?? bpPanelAcross(from, dir, isRtl);
         // A page that is not rails (settings, details) would otherwise reach the
         // menu by spatial nearest and land on whichever entry sits level with the
         // ring. Entering the menu goes through toNav instead, so it lands on the
         // open page's entry and remembers where to come back to.
         let near = candidatesFor(from, pool(), dir);
         if (bpMenuLeft() && dir === navDir) near = near.filter((el) => !bpInChrome(el));
-        return focusFirstOf(near, { dir }) ?? bpSeeAllEnter(from, dir, isRtl) ?? toNav(from);
+        return (
+          focusFirstOf(near, { dir }) ??
+          bpSeeAllEnter(from, dir, isRtl) ??
+          bpPanelAcross(from, dir, isRtl) ??
+          toNav(from)
+        );
       };
 
       try {

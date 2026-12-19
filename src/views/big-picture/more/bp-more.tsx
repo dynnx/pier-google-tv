@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   Blocks,
   BookOpen,
+  Download,
   Headphones,
   Puzzle,
   Smartphone,
@@ -74,6 +75,12 @@ const ROOMS: Room[] = [
     icon: <BookOpen className={GLYPH} strokeWidth={1.8} />,
   },
   {
+    route: { kind: "more-downloads" },
+    name: "Downloads",
+    about: "Videos and recordings saved on this TV",
+    icon: <Download className={GLYPH} strokeWidth={1.8} />,
+  },
+  {
     route: { kind: "more-phone" },
     name: "Phone remote",
     about: "Control this TV and type from your phone",
@@ -94,6 +101,7 @@ const NOT_FOR_KIDS = new Set([
   "more-sites",
   "more-audiobooks",
   "more-books",
+  "more-downloads",
 ]);
 
 const STUDIO_ICONS: Partial<Record<BigPictureRoute["kind"], LucideIcon>> = {
@@ -101,6 +109,7 @@ const STUDIO_ICONS: Partial<Record<BigPictureRoute["kind"], LucideIcon>> = {
   "more-together": UsersRound,
   "more-extensions": Puzzle,
   "more-audiobooks": Headphones,
+  "more-downloads": Download,
   "more-phone": Smartphone,
   "more-account": UserRound,
 };

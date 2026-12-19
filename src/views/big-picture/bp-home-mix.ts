@@ -1,12 +1,11 @@
-import { isRowHidden, type HomeRowCustomization } from "@/lib/home-customization";
 import type { StreamingService } from "@/lib/settings";
 
 /**
  * How Studio's Home draws a catalog row: "posters" for most of them, "big" with the first
- * title as one wide picture, "episodes" as wide pictures with the newest episode under them,
- * and "days" as small posters beside the day they come out.
+ * title as one wide picture, "wide" with every title as one, "episodes" as wide pictures with the
+ * newest episode under them, and "days" as small posters beside the day they come out.
  */
-export type BpRowMix = "posters" | "big" | "episodes" | "days";
+export type BpRowMix = "posters" | "big" | "wide" | "episodes" | "days";
 
 const MIX: ReadonlyMap<string, BpRowMix> = new Map([
   ["tmdb-popular-movies", "big"],
@@ -21,25 +20,6 @@ export function bpRowMix(key: string): BpRowMix {
 }
 
 export const CHRISTMAS_ROW = "christmas-picks";
-
-/** Where Christmas Picks stands: under Streaming, or under the named catalog row. */
-export type BpChristmasPlace = { after: string | null };
-
-/**
- * The place of Christmas Picks on Home, or null when the layout hides it. Someone who moved
- * the row keeps it there; before that it stands right under Streaming.
- */
-export function bpChristmasPlace(
-  custom: HomeRowCustomization,
-  catalog: readonly string[],
-): BpChristmasPlace | null {
-  if (isRowHidden(custom, CHRISTMAS_ROW)) return null;
-  const at = custom.order.indexOf(CHRISTMAS_ROW);
-  if (at < 0) return { after: null };
-  const shown = new Set(catalog);
-  const before = custom.order.slice(0, at).filter((key) => shown.has(key));
-  return { after: before[before.length - 1] ?? null };
-}
 
 /** The tab Streaming opens on: the one used last while it is still on, else the first. */
 export function bpStreamingTab(

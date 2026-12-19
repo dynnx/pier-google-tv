@@ -508,6 +508,13 @@ const ru: Record<string, string> = {
   ...readerPlugins,
   ...menuPosition,
   ...googleTvStudio,
+  ...googleTvLink,
+  ...googleTvOffline,
+  ...worksWith,
+  ...community,
+  ...homeOnTv,
+  ...youtubePlayer,
+  ...googleTvBooks,
 };
 
 export default ru;
@@ -520,3 +527,10 @@ import videoSites from "./ru/video-sites";
 import readerPlugins from "./ru/reader-plugins";
 import menuPosition from "./ru/menu-position";
 import googleTvStudio from "./ru/google-tv-studio";
+import googleTvLink from "./ru/google-tv-link";
+import googleTvOffline from "./ru/google-tv-offline";
+import worksWith from "./ru/works-with";
+import community from "./ru/community";
+import homeOnTv from "./ru/home-on-tv";
+import youtubePlayer from "./ru/youtube-player";
+import googleTvBooks from "./ru/google-tv-books";

@@ -9,6 +9,7 @@ import type { BpNavKind } from "../src/views/big-picture/bp-studio-places.ts";
 import { bpTabKinds, type BpTabGate } from "../src/views/big-picture/bp-top-bar.tsx";
 
 const ROOMS: BpNavKind[] = [
+  "more-downloads",
   "more-books",
   "more-audiobooks",
   "more-calendar",

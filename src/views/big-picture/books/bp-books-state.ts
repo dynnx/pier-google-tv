@@ -8,12 +8,20 @@ const RECENT_MAX = 30;
 
 export const BOOK_SIZES = [3.1, 3.6, 4.2, 5, 6];
 export const BOOK_PAPERS = [
-  { name: "Dark", className: "bg-[#0c0c0d] text-[#d9d6cf]" },
-  { name: "Sepia", className: "bg-[#231c13] text-[#e3d2b4]" },
-  { name: "Light", className: "bg-[#efeae0] text-[#22201c]" },
+  { name: "Dark", className: "bg-[#0c0c0d] text-[#d9d6cf]", spoken: "bg-white/[0.16]" },
+  { name: "Sepia", className: "bg-[#231c13] text-[#e3d2b4]", spoken: "bg-[#e3d2b4]/20" },
+  { name: "Light", className: "bg-[#efeae0] text-[#22201c]", spoken: "bg-black/[0.13]" },
 ];
 
-export type BookPrefs = { size: number; paper: number };
+export const BOOK_SPEEDS = [0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
+
+/** `voices` holds the voice picked for reading aloud, for each language. */
+export type BookPrefs = {
+  size: number;
+  paper: number;
+  speed: number;
+  voices: Record<string, string>;
+};
 
 function parsed(key: string): unknown {
   try {
@@ -81,6 +89,13 @@ export function bookPrefs(): BookPrefs {
   return {
     size: within(value?.size, BOOK_SIZES.length, 2),
     paper: within(value?.paper, BOOK_PAPERS.length, 0),
+    speed: within(value?.speed, BOOK_SPEEDS.length, BOOK_SPEEDS.indexOf(1)),
+    voices:
+      value?.voices && typeof value.voices === "object"
+        ? Object.fromEntries(
+            Object.entries(value.voices).filter(([, voice]) => typeof voice === "string"),
+          )
+        : {},
   };
 }
 

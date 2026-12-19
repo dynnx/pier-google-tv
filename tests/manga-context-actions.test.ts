@@ -123,7 +123,7 @@ async function fixture() {
   const profiles = { useProfiles: () => ({ activeId: profile }) };
   const sourceModule = {
     activeMangaSourceId: () => activeSource,
-    listMangaSources: () => sources,
+    knownMangaSources: () => sources,
     setActiveMangaSource: (value: string) => {
       activeSource = value;
     },
@@ -527,6 +527,7 @@ test("existing chapter downloader keeps provider headers, rejects unsupported pa
     "./manga/upscale/download-policy": {
       getDownloadUpscalePolicy: () => ({ enabled: false, quality: "fast", autoDownload: true }),
     },
+    "@/lib/download/tv-room": { roomInside: async () => true },
     "./manga/download-integrity": downloadIntegrity,
     "@/lib/manga/sources/suwayomi/auth-registry": { isSuwayomiServerUrl: () => false },
     "./manga/sources/mangadex": { reportMangaDexPage() {} },
@@ -656,7 +657,7 @@ test("chapter contexts download only the selected chapter and preserve server/lo
     },
     "./manga/sources": {
       activeMangaSourceId: () => "remote",
-      listMangaSources: () => [
+      knownMangaSources: () => [
         { id: "remote", kind: "suwayomi", baseUrl: "https://fixture.invalid" },
         { id: "local", kind: "local", baseUrl: "/fixture" },
       ],

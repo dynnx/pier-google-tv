@@ -22,7 +22,11 @@ const RETRYABLE_ENGINE_FAILURES = new Set([
   "remote-server-unreachable",
   "remote-server-unreachable-strict",
 ]);
-import { engineP2pEligible, isHostedTorrentServerUrl } from "@/lib/torrent/stremio-stream";
+import {
+  engineP2pEligible,
+  isHostedTorrentServerUrl,
+  trackersFromSources,
+} from "@/lib/torrent/stremio-stream";
 import { hasUncachedMarker } from "@/lib/streams/cached";
 import { PLAY_PREWARM_ABANDON_MS, prewarmP2pStream } from "@/lib/streams/p2p-prewarm";
 import { preflightCheck } from "@/lib/streams/preflight";
@@ -33,7 +37,7 @@ import {
   finishPlaybackTrace,
   markPlaybackTrace,
 } from "@/lib/perf/playback-trace";
-import { registerStreamProxy, unregisterStreamProxy } from "@/lib/stream-proxy";
+import { proxyLink, unregisterStreamProxy } from "@/lib/stream-proxy";
 import type { ScoredStream } from "@/lib/streams/types";
 import type { PlayInvite } from "@/lib/together/protocol";
 import { buildPlayInvite } from "@/lib/together/build-invite";
@@ -46,6 +50,8 @@ import { downloadSeasonFromPack } from "@/lib/download/season-download";
 import { isDownloadableSeasonPack } from "@/lib/download/season-pack";
 import {
   formatStreamQuality,
+  debridMayHold,
+  debridNeedsAttention,
   isDebridFailure,
   playError,
   streamIdentity,
@@ -247,11 +253,18 @@ export function usePickHandler({
       const hint = episode
         ? { season: episode.season ?? null, episode: episode.episode ?? null }
         : undefined;
-      const allowP2pFallback = streamMode !== "addons" || !!stream.infoHash;
+      const allowP2pFallback =
+        (streamMode !== "addons" || !!stream.infoHash) &&
+        (debrids.length === 0 || p2pAutoConsent);
       const selection = selectionContextForMetaType(meta.type, stream, hint);
+      // A guess asks only the services that tell nothing beforehand. TorBox would start saving the torrent.
+      const asked =
+        autoActive && !stream.url && !isCached(stream) && debridMayHold(stream, debrids)
+          ? debrids.filter((d) => d.slug === "rd" || d.slug === "ad")
+          : debrids;
       const r = await resolveStream(
         stream,
-        debrids,
+        asked,
         ac.signal,
         userCommitted,
         forceP2p,
@@ -275,6 +288,21 @@ export function usePickHandler({
         if (!RETRYABLE_ENGINE_FAILURES.has(r.code)) {
           setFailedStreams((prev) => new Set(prev).add(stream));
         }
+        // Debrid can't play it. A direct connection shows others this device's internet address, so
+        // that is asked first. The app's own picks just go on to the next source.
+        if (
+          debrids.length > 0 &&
+          !autoActive &&
+          !forceP2p &&
+          !allowP2pFallback &&
+          engineP2pEligible(stream) &&
+          !debridNeedsAttention(r.code)
+        ) {
+          debridFailStreakRef.current = 0;
+          setResolving(null);
+          setP2pConfirm({ stream, forceP2p: true });
+          return;
+        }
         const isDebridSide = isDebridFailure(r.code, r.tried);
         if (isDebridSide && scheduleSameSourceRetry(stream, userCommitted, forceP2p)) return;
         if (isDebridSide && debrids.length > 0) {
@@ -293,6 +321,11 @@ export function usePickHandler({
         return;
       }
       debridFailStreakRef.current = 0;
+      // A download keeps one file, and YouTube hands over picture and sound as two.
+      if (intent === "download" && r.via === "youtube") {
+        setResolveError({ kind: "play", code: "youtube-download" });
+        return;
+      }
       let playUrl = r.data.url;
       if (intent !== "download" && r.via === "direct") {
         markPlaybackTrace(playbackTraceId, "redirect-start");
@@ -309,11 +342,9 @@ export function usePickHandler({
       // Native mpv can consume ordinary debrid URLs directly. Keep the local
       // proxy off the startup path unless the source actually requires custom
       // request headers.
-      if (intent !== "download" && (hasProxyHeaders || r.data.transcode)) {
+      if (intent !== "download" && (hasProxyHeaders || r.data.audioUrl || r.data.transcode)) {
         try {
-          const proxied = await registerStreamProxy(r.data.url, r.data.headers, {
-            transcode: r.data.transcode,
-          });
+          const proxied = await proxyLink(r.data);
           playUrl = proxied.url;
           proxySessionId = proxied.sessionId;
         } catch {
@@ -377,6 +408,7 @@ export function usePickHandler({
           streamLabel: label,
           url: r.data.url,
           headers: r.data.headers,
+          trackers: trackersFromSources(stream.sources),
         });
         opened = true;
         setQueuedDownloadKeys((prev) => {
@@ -522,22 +554,24 @@ export function usePickHandler({
     if (
       committed &&
       intent !== "download" &&
+      (forceP2p || debrids.length === 0) &&
       (!stream.url || isHostedTorrentServerUrl(stream.url)) &&
       engineP2pEligible(stream)
     ) {
       prewarmP2pStream(stream, {
         abandonAfterMs: PLAY_PREWARM_ABANDON_MS,
+        agreed: true,
       });
     }
     const effectiveForceP2p =
-      forceP2p || (intent === "download" && shouldPreferP2pDownload(stream));
+      forceP2p || (intent === "download" && shouldPreferP2pDownload(stream, debrids));
     const p2p =
       effectiveForceP2p ||
       (intent !== "download" &&
         !!stream.infoHash &&
         !stream.url &&
         engineP2pEligible(stream) &&
-        (debrids.length === 0 || (committed && !isCached(stream) && hasUncachedMarker(stream))));
+        debrids.length === 0);
     setResolving({ stream, p2p });
     void resolveAndOpen(stream, committed, effectiveForceP2p);
   };
@@ -564,7 +598,8 @@ export function usePickHandler({
       !p2pAutoConsent &&
       !isCached(stream) &&
       engineP2pEligible(stream) &&
-      (hasUncachedMarker(stream) || (!stream.url && debrids.length === 0))
+      debrids.length === 0 &&
+      (hasUncachedMarker(stream) || !stream.url)
     ) {
       setP2pConfirm({ stream, forceP2p: true });
       return;

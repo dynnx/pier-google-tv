@@ -7,17 +7,8 @@ import {
   popBigPicture,
   pushBigPicture,
 } from "@/lib/big-picture";
-import { useMangaFavorites } from "@/lib/manga-favorites";
-import {
-  listMangaProgress,
-  recordMangaProgress,
-  removeMangaProgressEntry,
-  subscribeMangaProgress,
-} from "@/lib/manga-progress";
 import { getMangaReading } from "@/lib/manga-reading-state";
-import { installedPluginsSync, loadInstalledPlugins } from "@/lib/manga/plugins";
-import { linkedListing, linkListing } from "@/lib/manga/reading-links";
-import { listMangaSources } from "@/lib/manga/sources";
+import { loadInstalledPlugins } from "@/lib/manga/plugins";
 import { getPlaybackPosition } from "@/lib/player/playback-clock";
 import { useProfiles } from "@/lib/profiles";
 import { readRemotePlayback } from "@/lib/remote/session";
@@ -35,121 +26,24 @@ import {
   setLinkPort,
   subscribeLinkDevices,
 } from "@/lib/tv-link/devices";
-import {
-  noteChanges,
-  placeManga,
-  removalKeys,
-  syncManga,
-  type MangaShelf,
-  type Removals,
-} from "@/lib/tv-link/manga";
+import { placeManga, syncManga, type MangaShelf } from "@/lib/tv-link/manga";
 import { LinkMonitor } from "@/lib/tv-link/monitor";
 import { LinkPairing, type LinkCode } from "@/lib/tv-link/pairing";
+import { installFromPhone, loadForPhone, type SentExtensions } from "@/lib/tv-link/phone-extensions";
 import { linkAvailable, linkName, linkOnDesktop, startLink, tellDevice } from "@/lib/tv-link/port";
 import { desktopControl, openListing } from "@/lib/tv-link/desktop";
 import { createLinkRouter, type LinkGate, type LinkOpen } from "@/lib/tv-link/router";
 import { linkIdentity } from "@/lib/tv-link/vault";
+import { holdSite } from "@/lib/video-sites/waiting";
 import { useView } from "@/lib/view";
 import { useBpT } from "../bp-i18n";
 import { useBpStudio } from "../studio";
-import { useSharedLinkSync } from "./sync-host";
+import { useSharedLinkSync, useSharedMangaShelf } from "./sync-host";
 import type { LinkSync } from "./use-link-sync";
 import { BP_NOTHING_TO_PLAY } from "../bp-stream-dialogs";
 
-const REMOVALS_KEY = "harbor.tvlink.removals.v1.";
 const OPEN_WAIT_MS = 45_000;
 const NOTICE_MS = 5_000;
-
-function readRemovals(pid: string): Removals {
-  try {
-    const raw: unknown = JSON.parse(localStorage.getItem(REMOVALS_KEY + pid) || "{}");
-    return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Removals) : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveRemovals(pid: string, next: Removals): void {
-  try {
-    localStorage.setItem(REMOVALS_KEY + pid, JSON.stringify(next));
-  } catch {
-    /* the next sync tries again */
-  }
-}
-
-/** Keeps the titles on both lists, so what is taken off here is taken off the iPhone too. */
-function useMangaShelf() {
-  const { activeId } = useProfiles();
-  const pid = activeId ?? "default";
-  const favorites = useMangaFavorites();
-  const latest = useRef({ pid, favorites });
-  latest.current = { pid, favorites };
-  const before = useRef<{ pid: string; r: string[][]; f: string[][] } | null>(null);
-
-  const shelf = useRef<MangaShelf | null>(null);
-  // Follows live in React state, which a sync changes faster than it renders.
-  const follows = useRef(favorites.items);
-  follows.current = favorites.items;
-  shelf.current ??= {
-    reading: () => listMangaProgress(latest.current.pid),
-    saveReading: (entry) => recordMangaProgress(latest.current.pid, entry),
-    dropReading: (id) => removeMangaProgressEntry(latest.current.pid, id),
-    follows: () => [...follows.current.values()],
-    addFollow: (entry) => {
-      const sourceId = entry.sourceId ?? "";
-      if (!latest.current.favorites.toggle({ ...entry, sourceId }).ok) return;
-      follows.current = new Map(follows.current).set(entry.id, {
-        ...entry,
-        sourceId,
-        addedAt: Date.now(),
-      });
-    },
-    dropFollow: (entry) => {
-      if (!latest.current.favorites.toggle({ id: entry.id, sourceId: entry.sourceId ?? "" }).ok)
-        return;
-      const next = new Map(follows.current);
-      next.delete(entry.id);
-      follows.current = next;
-    },
-    removals: () => readRemovals(latest.current.pid),
-    saveRemovals: (next) => saveRemovals(latest.current.pid, next),
-    listing: linkedListing,
-    link: linkListing,
-    sources: () =>
-      new Set([
-        ...listMangaSources().map((source) => source.id),
-        ...installedPluginsSync().map((plugin) => plugin.id),
-      ]),
-  };
-
-  const note = useRef(() => {});
-  note.current = () => {
-    const held = shelf.current!;
-    const next = {
-      pid: latest.current.pid,
-      r: held.reading().map((entry) => removalKeys(held, "r", entry.id)),
-      f: held.follows().map((entry) => removalKeys(held, "f", entry.id)),
-    };
-    const last = before.current;
-    before.current = next;
-    // Another profile's lists are not a change to these.
-    if (!last || last.pid !== next.pid) return;
-    const removals = noteChanges(
-      [...last.r, ...last.f],
-      [...next.r, ...next.f],
-      readRemovals(next.pid),
-      Date.now(),
-    );
-    if (removals) saveRemovals(next.pid, removals);
-  };
-  useEffect(() => {
-    note.current();
-    return subscribeMangaProgress(() => note.current());
-  }, []);
-  useEffect(() => note.current(), [pid, favorites.items]);
-
-  return shelf.current;
-}
 
 /**
  * Harbor on an iPhone as the remote of this television or computer, the way it works with an
@@ -158,16 +52,18 @@ function useMangaShelf() {
 export function PhoneLink() {
   const enabled = useSyncExternalStore(subscribeLinkDevices, linkEnabled, linkEnabled);
   const sync = useSharedLinkSync();
-  return linkAvailable() && enabled && sync ? <BpPhoneLinkHost sync={sync} /> : null;
+  const shelf = useSharedMangaShelf();
+  return linkAvailable() && enabled && sync && shelf ? (
+    <BpPhoneLinkHost sync={sync} shelf={shelf} />
+  ) : null;
 }
 
-function BpPhoneLinkHost({ sync }: { sync: LinkSync }) {
+function BpPhoneLinkHost({ sync, shelf }: { sync: LinkSync; shelf: MangaShelf }) {
   const t = useBpT();
   const studio = useBpStudio();
   const { activeId, activeProfile, pickerOpen } = useProfiles();
   const { exitPlayer, openManga: showManga } = useView();
   const { settings, update } = useSettings();
-  const shelf = useMangaShelf();
   const [code, setCode] = useState<LinkCode | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -188,6 +84,7 @@ function BpPhoneLinkHost({ sync }: { sync: LinkSync }) {
     const place = desktop ? "Mac" : "TV";
     const nothingStarted = `Nothing started on the ${place}. Pick a source there.`;
     void loadInstalledPlugins().catch(() => {});
+    void loadForPhone();
 
     const monitor = new LinkMonitor({
       binding: readRemotePlayback,
@@ -267,9 +164,15 @@ function BpPhoneLinkHost({ sync }: { sync: LinkSync }) {
       }, nothingStarted);
     };
 
+    /** Whoever sends manga here wants to read it here. */
+    const wantManga = () => {
+      if (!live.current.settings.mangaEnabled) live.current.update({ mangaEnabled: true });
+    };
+
     const openManga = (body: Record<string, unknown>): boolean => {
       const listing = placeManga(body, shelf);
       if (!listing) return false;
+      wantManga();
       monitor.setOpening({ title: listing.title, poster: listing.cover ?? null });
       live.current.exitPlayer();
       const last = getMangaReading();
@@ -292,26 +195,25 @@ function BpPhoneLinkHost({ sync }: { sync: LinkSync }) {
       return true;
     };
 
-    const install = async (addresses: string[]): Promise<Record<string, unknown>> => {
-      const { installSeanime, lookUpSeanime } = await import("@/lib/manga/seanime/install");
-      const added: string[] = [];
-      const failed: Array<{ url: string; message: string }> = [];
-      for (const url of addresses) {
-        try {
-          if (!url.startsWith("https://")) throw new Error("That isn't a web address.");
-          const found = await lookUpSeanime(url);
-          if (found.length !== 1) throw new Error("That link is a list, not one extension.");
-          added.push((await installSeanime(found[0])).name);
-        } catch (error) {
-          failed.push({ url, message: error instanceof Error ? error.message : String(error) });
-        }
-      }
-      if (added.length > 0 && !live.current.settings.mangaEnabled)
-        live.current.update({ mangaEnabled: true });
-      const extensions = [...shelf.sources()].flatMap((id) =>
-        id.startsWith("sx-") ? [id.slice(3)] : [],
+    const install = async (sent: SentExtensions) => {
+      // A site says what it may contact, so the person at this TV is asked first.
+      const sites = sent.addons.filter((one) => one.format === "grayjay");
+      const waiting = sites.filter((one) => holdSite(one.url, one.name)).map((one) => one.name);
+      const answer = await installFromPhone(
+        { ...sent, addons: sent.addons.filter((one) => !sites.includes(one)) },
+        place,
       );
-      return { added, failed, extensions };
+      for (const one of sites)
+        if (!waiting.includes(one.name))
+          answer.failed.push({ url: one.url, id: one.id, message: "That isn't a web address." });
+      if (sent.urls.length > 0 && answer.added.length > 0) wantManga();
+      if (waiting.length > 0)
+        setNotice(
+          live.current.t("Your phone sent {names}. Look at it in Video sites.", {
+            names: waiting.join(", "),
+          }),
+        );
+      return { ...answer, waiting };
     };
 
     const television: Omit<LinkControl, "type"> = {

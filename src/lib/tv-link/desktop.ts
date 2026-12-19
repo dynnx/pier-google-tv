@@ -34,7 +34,7 @@ export function openListing(
 ): boolean {
   const place = placesFor(listing, listMangaProgress(profile))[0];
   if (place) setMangaReadIntent(place);
-  const id = place?.id ?? linkedIds(listing.key)[0];
+  const id = place?.id ?? linkedIds(listing.key)[0] ?? (listing.id > 0 ? `al::${listing.id}` : null);
   if (!id) return false;
   openManga(id);
   return true;

@@ -7,6 +7,7 @@ import type { EpisodeHint } from "@/lib/streams/episode-file";
 import { runPipeline } from "@/lib/streams/pipeline";
 import { resolveStream } from "@/lib/streams/resolve";
 import { buildStreamIdsWithIdentity } from "@/lib/streams/anime-identity";
+import { withListedVideoId } from "@/lib/streams/stream-ids";
 import type { Resolution, ScoredStream } from "@/lib/streams/types";
 import type { PlayEpisode } from "@/lib/view";
 import { readSettings } from "./context";
@@ -60,9 +61,10 @@ function labelFor(s: ScoredStream): string {
 
 export async function resolveBestDownload(
   meta: Meta,
-  episode: PlayEpisode | undefined,
+  wanted: PlayEpisode | undefined,
   opts: ResolveOptions,
 ): Promise<DownloadPick | null> {
+  const episode = withListedVideoId(meta, wanted);
   const imdbId = meta.id.startsWith("tt") ? meta.id : opts.imdbId;
   const streamIds = await buildStreamIdsWithIdentity(
     meta.id,

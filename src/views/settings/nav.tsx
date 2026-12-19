@@ -1061,7 +1061,7 @@ const NAV_GROUPS: Array<{ heading: string | null; items: NavItem[] }> = [
       },
       {
         id: "support",
-        label: "Support Harbor",
+        label: "Support Pier",
         Icon: IconSupport,
         keywords: [
           "donate",
@@ -4736,7 +4736,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
-    label: "Use Harbor's public relay",
+    label: "Use the public relay",
     section: "relay",
     anchorTitle: "Get a relay",
     keywords: ["public relay", "hosted relay", "default relay", "quota", "pub relay"],
@@ -5656,7 +5656,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     label: "Contribute on GitHub",
     section: "language",
     tab: "discovery",
-    anchorTitle: "Help translate Harbor",
+    anchorTitle: "Help translate Pier",
     keywords: ["github", "translate harbor", "contribute", "open source", "help translate", "i18n"],
   },
   {
@@ -8037,9 +8037,9 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     keywords: ["send bug report", "file bug", "submit issue", "report problem"],
   },
   {
-    label: "Donating to Harbor",
+    label: "Donating to Pier",
     section: "support",
-    anchorTitle: "Donating to Harbor",
+    anchorTitle: "Donating to Pier",
     keywords: [
       "donate",
       "donation",
@@ -8456,10 +8456,17 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
-    label: "Sign in to Harbor",
+    label: "Pier account",
     section: "account",
     tab: "harbor",
-    anchorTitle: "Harbor account",
+    anchorTitle: "Your Pier account",
+    keywords: ["pier account", "github", "sync", "passphrase", "sign in", "log in"],
+  },
+  {
+    label: "Sign in to the community",
+    section: "account",
+    tab: "harbor",
+    anchorTitle: "Community",
     keywords: [
       "sign in",
       "log in",
@@ -8470,10 +8477,10 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
-    label: "Create Harbor account",
+    label: "Create community account",
     section: "account",
     tab: "harbor",
-    anchorTitle: "Harbor account",
+    anchorTitle: "Community",
     keywords: [
       "create account",
       "register",
@@ -8487,7 +8494,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     label: "Claim your handle",
     section: "account",
     tab: "harbor",
-    anchorTitle: "Harbor account",
+    anchorTitle: "Community",
     keywords: [
       "handle",
       "@handle",
@@ -8502,7 +8509,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     label: "Reset password (recovery key)",
     section: "account",
     tab: "harbor",
-    anchorTitle: "Harbor account",
+    anchorTitle: "Community",
     keywords: [
       "forgot password",
       "reset password",
@@ -8513,17 +8520,17 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
-    label: "Sign out of Harbor account",
+    label: "Sign out of the community account",
     section: "account",
     tab: "harbor",
-    anchorTitle: "Harbor account",
+    anchorTitle: "Community",
     keywords: ["sign out", "logout", "log off", "harbor account", "disconnect"],
   },
   {
     label: "Verified status",
     section: "account",
     tab: "harbor",
-    anchorTitle: "Harbor account",
+    anchorTitle: "Community",
     keywords: ["verified", "verification", "verified badge", "checkmark", "ownership"],
   },
   {

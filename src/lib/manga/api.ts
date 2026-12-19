@@ -18,7 +18,9 @@ import {
   activeMangaSourceId,
   aggregateSubProviders,
   ensureMangaSources,
+  isComicTitle,
   listMangaSources,
+  providerById,
 } from "./sources";
 import {
   routeById,
@@ -79,7 +81,7 @@ function idOnlyDetail(item: MangaSummary, id: string): boolean {
   );
 }
 
-function rememberSummaries(sourceId: string, data: unknown): void {
+export function rememberSummaries(sourceId: string, data: unknown): void {
   if (!Array.isArray(data)) return;
   for (const value of data) {
     if (!value || typeof value.id !== "string" || typeof value.title !== "string") continue;
@@ -700,6 +702,10 @@ export function mangaChapters(
     const all: MangaChapter[] = [];
     return streamCatalogueChapters(id, (chunk) => all.push(...chunk)).then(() => all);
   }
+  if (id.includes("::") && isComicTitle(id)) {
+    if (opts?.refresh) cache.delete(`${activeMangaSourceId()}|chapters.own|${id}`);
+    return resumeChapters(id);
+  }
   return cached(
     "chapters",
     id,
@@ -764,6 +770,16 @@ export async function streamChapters(
   }
   await ensureMangaSources();
   if (opts?.refresh) cache.delete(`${activeMangaSourceId()}|chapters.own|${id}`);
+  // The sources that have a comic by the same name mostly have another series.
+  if (id.includes("::") && isComicTitle(id)) {
+    const chapters = await resumeChapters(id).catch(() => {
+      const owner = routeById(id)?.provider.id;
+      if (owner) opts?.onSource?.(owner, "failed");
+      return [] as MangaChapter[];
+    });
+    if (chapters.length) onChunk(chapters);
+    return;
+  }
   const subs = aggregateSubProviders();
   if (subs.length < 2) {
     const chs = await mangaChapters(id, opts).catch(() => [] as MangaChapter[]);
@@ -833,7 +849,7 @@ export async function setMangaInLibrary(
   const provider =
     routed?.provider ??
     (sourceId && sourceId !== "all"
-      ? aggregateSubProviders().find((source) => source.id === sourceId)
+      ? providerById(sourceId)
       : activeMangaProvider());
   const mangaId = routed?.orig ?? id;
   if (!provider?.setLibrary) return false;

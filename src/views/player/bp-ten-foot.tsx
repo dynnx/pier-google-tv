@@ -3,14 +3,18 @@ import {
   AudioLines,
   Captions,
   Check,
+  CircleDot,
   Gauge,
   ListOrdered,
   LoaderCircle,
   MonitorSmartphone,
+  PictureInPicture2,
   Timer,
 } from "lucide-react";
 import { AllAddonsIcon } from "@/components/icons/harbor-glyphs";
 import type { SubtitleMenuProps } from "@/components/player/subtitle-menu/types";
+import { enterPictureInPicture, usePictureInPicture } from "@/lib/android-tv/tools";
+import { isAndroidTv } from "@/lib/platform";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { hasOneSource } from "@/lib/player/one-source";
 import { writePlayerPrefs } from "@/lib/player-prefs";
@@ -40,6 +44,7 @@ import { useBpStudio } from "@/views/big-picture/studio";
 import { BpPlayerChapters } from "@/views/big-picture/player/bp-player-chapters";
 import { BpPlayerCast, canCastFrom, castLabel } from "@/views/big-picture/player/bp-player-cast";
 import { BpPlayerAudio, BpPlayerSources } from "@/views/big-picture/player/bp-player-sources";
+import { BpPlayerRecord } from "@/views/big-picture/player/bp-player-record";
 import { BpPlayerShell } from "@/views/big-picture/player/bp-player-shell";
 import { BpPlayerTime, type BpPlayerTimeProps } from "@/views/big-picture/player/bp-player-time";
 import { BpPlayerSlot } from "@/views/big-picture/player/bp-player-slots";
@@ -106,6 +111,7 @@ export type BpTenFootProps = {
  */
 function BpTenFoot(props: BpTenFootProps) {
   const t = useBpT();
+  const small = usePictureInPicture();
   const { src, snap, engine, bridgeRef, snapRef, rememberSubChoice } = props;
   const metaId = src.meta.id;
   const resuming = props.pendingResumeSec != null;
@@ -345,6 +351,30 @@ function BpTenFoot(props: BpTenFootProps) {
             />
           </BpPlayerSlot>
         )}
+
+        {!resuming && src.isLive && isAndroidTv() && (
+          <BpPlayerSlot
+            area="panel"
+            id="record"
+            label={t("Record")}
+            icon={<CircleDot size={21} strokeWidth={2.2} />}
+            shellNav
+          >
+            <RecordPanel src={src} url={props.currentUrl} />
+          </BpPlayerSlot>
+        )}
+
+        {!resuming && small && (
+          <BpPlayerSlot
+            area="panel"
+            id="small"
+            label={t("Picture-in-picture")}
+            icon={<PictureInPicture2 size={21} strokeWidth={2.2} />}
+            shellNav
+          >
+            <SmallPicture />
+          </BpPlayerSlot>
+        )}
       </BpPlayerShell>
 
       {/* Its own portal above the shell, and it declares data-bp-overlay, which
@@ -460,6 +490,21 @@ function TimePanel(props: Omit<BpPlayerTimeProps, "onClose">) {
 function ChaptersPanel(props: Omit<Parameters<typeof BpPlayerChapters>[0], "onClose">) {
   const { closePanel } = useBpPlayer();
   return <BpPlayerChapters {...props} onClose={closePanel} />;
+}
+
+function RecordPanel(props: Omit<Parameters<typeof BpPlayerRecord>[0], "onClose">) {
+  const { closePanel } = useBpPlayer();
+  return <BpPlayerRecord {...props} onClose={closePanel} />;
+}
+
+/** Not a panel to look at: opening it shrinks the video, so it closes at once. */
+function SmallPicture() {
+  const { closePanel } = useBpPlayer();
+  useEffect(() => {
+    closePanel();
+    enterPictureInPicture();
+  }, [closePanel]);
+  return null;
 }
 
 function CastPanel(props: Omit<Parameters<typeof BpPlayerCast>[0], "onClose">) {

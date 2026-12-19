@@ -285,15 +285,15 @@ const SECTION_META: Record<SectionId, { label: string; sub: string }> = {
   },
   bug: {
     label: "Report a bug",
-    sub: "Send a bug report straight to the Harbor team. Screenshots and screen recordings welcome.",
+    sub: "Send a bug report straight to the team. Screenshots and screen recordings welcome.",
   },
   support: {
-    label: "Support Harbor",
+    label: "Support Pier",
     sub: "Who keeps the lights on, what Pier is built on, and where to put money if you want to.",
   },
   licenses: {
     label: "Licenses & attribution",
-    sub: "Harbor's licence, the projects it is built on, and the people and services that make it possible.",
+    sub: "Pier's licence, the projects it is built on, and the people and services that make it possible.",
   },
   icons: {
     label: "Icons & animation",
@@ -305,7 +305,7 @@ const SECTION_META: Record<SectionId, { label: string; sub: string }> = {
   },
   tv: {
     label: "TV Settings",
-    sub: "Set up your television from here. Everything on this page is written to your Harbor account and picked up by Big Picture on the TV, so you never have to type on a remote.",
+    sub: "Set up your television from here. Everything on this page is written to your community account and picked up by Big Picture on the TV, so you never have to type on a remote.",
   },
   bigPicture: {
     label: "Big Picture",

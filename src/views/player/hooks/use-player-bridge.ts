@@ -27,6 +27,7 @@ import { withoutInitialBufferGate } from "@/lib/player/buffer-profile";
 import { mpvDiskCache } from "@/lib/player/disk-cache";
 import { guardPlayer } from "@/lib/tv-cast/guard";
 import { pickBridge } from "../player-utils";
+import { youtubeFrameId } from "@/lib/player/youtube-frame";
 
 function snapChangedIgnoringClock(a: PlayerSnapshot, b: PlayerSnapshot): boolean {
   return (
@@ -165,8 +166,13 @@ export function usePlayerBridge(params: {
   }, [svpOn]);
   const isLiveLike = isLivePlaybackSrc(src);
   const externalMpv = externalMpvEnabled(settings);
-  const chosenEngine =
-    isLiveLike && !src.notWebReady ? "html5" : autoFallbackTried ? "mpv" : settings.playerEngine;
+  const chosenEngine = youtubeFrameId(src.url)
+    ? "youtube"
+    : isLiveLike && !src.notWebReady
+      ? "html5"
+      : autoFallbackTried
+        ? "mpv"
+        : settings.playerEngine;
   const bridgeKey = `${chosenEngine}|${anime4kOn}|${embedActive}|${linuxHdrWindow}|${linuxHdrEmbedded}|${anime4kOn ? settings.playerAnime4kShaders.join(",") : ""}|${generalShaderKey(settings)}|${svpOn}|${svpOn ? settings.svpVpyPath : ""}|${externalMpv ? `ext:${settings.playerExternalMpvPath}:${settings.playerExternalMpvArgs}` : ""}`;
   const [bridgeReady, setBridgeReady] = useState(false);
   useEffect(() => {

@@ -270,7 +270,7 @@ export function HomeTab() {
             sub={
               isNuvio
                 ? t("Your own Nuvio account progress. The primary source for almost everyone.")
-                : t("Your own Harbor account progress. The primary source for almost everyone.")
+                : t("Your own community account progress. The primary source for almost everyone.")
             }
             value={settings.cwSources.library}
             onChange={(v) => update({ cwSources: { ...settings.cwSources, library: v } })}

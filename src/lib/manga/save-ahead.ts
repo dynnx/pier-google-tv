@@ -74,7 +74,7 @@ export function afterChapterFinished(
       for (const chapter of chaptersToSave(chapters, finishedId, saveAhead, (id) => read.has(id))) {
         const source = mangaContextSource(
           chapter.id,
-          sources.listMangaSources(),
+          sources.knownMangaSources(),
           sources.activeMangaSourceId(),
         );
         // Comics from a folder are on this computer already.

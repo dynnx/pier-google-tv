@@ -227,10 +227,10 @@ const en: Record<string, string> = {
   "profile.switch": "Switch profile",
   "profile.primary": "Primary",
   "profile.signedIn": "Signed in to Stremio",
-  "Signed in to Harbor": "Signed in to Harbor",
-  "Signed out of Harbor": "Signed out of Harbor",
-  "Sign in to Harbor": "Sign in to Harbor",
-  "Sign out of Harbor": "Sign out of Harbor",
+  "Signed in to the community": "Signed in to the community",
+  "Signed out of the community": "Signed out of the community",
+  "Sign in to the community": "Sign in to the community",
+  "Sign out of the community": "Sign out of the community",
   "profile.fallback": "Profile",
 
   "welcome.title": "Welcome to Pier",
@@ -525,6 +525,10 @@ const en: Record<string, string> = {
   ...googleTvAddons,
   ...menuPosition,
   ...googleTvStudio,
+  ...googleTvLink,
+  ...googleTvOffline,
+  ...worksWith,
+  ...youtubePlayer,
 };
 
 export default en;
@@ -532,3 +536,7 @@ import videoCast from "./en/video-cast";
 import ownServers from "./en/own-servers";
 import menuPosition from "./en/menu-position";
 import googleTvStudio from "./en/google-tv-studio";
+import googleTvLink from "./en/google-tv-link";
+import googleTvOffline from "./en/google-tv-offline";
+import worksWith from "./en/works-with";
+import youtubePlayer from "./en/youtube-player";

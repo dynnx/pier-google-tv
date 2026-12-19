@@ -129,6 +129,7 @@ test("manga browse loading does not run behind details or another page", async (
   const globals = {
     settings: { mangaEnabled: true },
     isBrowse: false,
+    comics: false,
     topKind: "manga",
     setTrending: () => {},
     TRENDING: {},
@@ -263,6 +264,7 @@ test("alternate manga chapters use quiet providers while the opened source remai
         provider("opened", background),
         provider("other", background),
       ],
+      providerById: (id) => (["opened", "other"].includes(id) ? provider(id, false) : null),
     },
   });
   const chunks = [];

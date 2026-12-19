@@ -1,3 +1,6 @@
+import { canPictureInPicture } from "@/lib/android-tv/tools";
+import { isChristmasSeason } from "@/lib/christmas-season";
+import { isFestiveSeason } from "@/lib/festive";
 import { LANGUAGES } from "@/lib/i18n";
 import { SERVICES } from "@/lib/providers/streaming";
 import type { StreamingService } from "@/lib/settings";
@@ -28,6 +31,10 @@ export type BpPane =
   | "debrid"
   | "live"
   | "updates"
+  | "backup"
+  | "home-rows"
+  | "home-tiles"
+  | "menu"
   | "subling-words"
   | "subling-sync";
 
@@ -362,6 +369,35 @@ export function bpSettingsControls(
         value: boolValue(s.instantPlay),
         options: onOff(t),
       },
+      {
+        kind: "options",
+        id: "torrents",
+        label: t("Torrents"),
+        value: boolValue(!s.torrentsDisabled),
+        options: onOff(t),
+      },
+      ...(s.torrentsDisabled
+        ? []
+        : [
+            {
+              kind: "options" as const,
+              id: "torrentsDirect",
+              label: t("Play torrents without debrid"),
+              value: boolValue(s.directTorrentStream),
+              options: onOff(t),
+            },
+          ]),
+      ...(canPictureInPicture()
+        ? [
+            {
+              kind: "options" as const,
+              id: "pipOnHome",
+              label: t("Keep the video in a corner when you press Home"),
+              value: boolValue(s.pipOnHome),
+              options: onOff(t),
+            },
+          ]
+        : []),
     ];
   }
 
@@ -384,6 +420,29 @@ export function bpSettingsControls(
         value: boolValue(s.hideWatchedInCatalogs),
         options: onOff(t),
       },
+      ...(studio
+        ? [
+            {
+              kind: "push" as const,
+              id: "home-rows",
+              label: t("Customize home"),
+              detail: t("Rows, the top banner and Continue Watching"),
+              pane: "home-rows" as const,
+            },
+          ]
+        : []),
+      // The plain Home has no place for tiles.
+      ...(studio && s.homeMode !== "classic"
+        ? [
+            {
+              kind: "push" as const,
+              id: "home-tiles",
+              label: t("Your Home"),
+              detail: t("Build your own Home out of tiles"),
+              pane: "home-tiles" as const,
+            },
+          ]
+        : []),
     ];
   }
 
@@ -463,8 +522,16 @@ export function bpSettingsControls(
               value: boolValue(s.studioCardLabels),
               options: onOff(t),
             },
+            {
+              kind: "push" as const,
+              id: "menu",
+              label: t("Customize menu"),
+              detail: t("Move or hide pages"),
+              pane: "menu" as const,
+            },
           ]
         : []),
+      ...(studio ? festiveControls(s, t) : []),
     ];
   }
 
@@ -511,6 +578,24 @@ export function bpSettingsControls(
         options: onOff(t),
       },
       { kind: "action", id: "sportsNotice", label: t("Review Sports notice") },
+      ...(sportsShown
+        ? [
+            {
+              kind: "options" as const,
+              id: "sportsTeamReminders",
+              label: t("Tell me before my teams play"),
+              value: boolValue(s.sportsTeamReminders),
+              options: onOff(t),
+            },
+            {
+              kind: "options" as const,
+              id: "sportsScoreAlerts",
+              label: t("Scores of games I follow, over whatever is on"),
+              value: boolValue(s.sportsScoreAlerts),
+              options: onOff(t),
+            },
+          ]
+        : []),
     ];
   }
 
@@ -530,8 +615,41 @@ export function bpSettingsControls(
       options: onOff(t),
     },
     // A television runs nothing but Big Picture, and updates itself (src/lib/tv-update).
-    ...(bpTvShell() ? [updatesRow(t)] : leaving(s, t)),
+    ...(bpTvShell() ? [backupRow(t), updatesRow(t)] : leaving(s, t)),
   ];
+}
+
+/** The Christmas switches of every Pier, while the season they are for is on. */
+function festiveControls(s: Settings, t: BpT): BpControl[] {
+  const row = (id: string, label: string, on: boolean): BpControl => ({
+    kind: "options",
+    id,
+    label,
+    value: boolValue(on),
+    options: onOff(t),
+  });
+  return [
+    ...(isChristmasSeason()
+      ? [row("christmasBanner", t("Christmas Picks"), s.christmasBanner !== "disabled")]
+      : []),
+    ...(isFestiveSeason()
+      ? [
+          row("festiveCountdown", t("Days until Christmas"), s.festiveCountdown),
+          row("festiveSnow", t("Snow on Home"), s.festiveSnow),
+          row("festivePalette", t("Christmas colors"), s.festivePalette),
+        ]
+      : []),
+  ];
+}
+
+function backupRow(t: BpT): BpControl {
+  return {
+    kind: "push",
+    id: "backup",
+    label: t("Backup and restore"),
+    detail: t("Profiles, settings, lists, sports teams and manga, in one file on your phone."),
+    pane: "backup",
+  };
 }
 
 function updatesRow(t: BpT): BpControl {

@@ -78,6 +78,7 @@ function searchHarness() {
                 liveTv: [],
                 anime: [],
                 manga: [],
+                comics: [],
                 music: [],
                 ebooks: [],
                 sports: [],

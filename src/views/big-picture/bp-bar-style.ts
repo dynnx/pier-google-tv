@@ -1,6 +1,6 @@
 import type { Settings } from "@/lib/settings/types";
 import { TOP_BAR_STYLES, type TopBarStyle } from "@/lib/theme";
-import type { BpNavKind } from "./bp-studio-places";
+import { bpInOrder, type BpNavKind } from "./bp-studio-places";
 
 // Settings → Appearance → Top bar style: how Studio's menu across the top looks, and
 // which pages stand in it. "full" is the bar with everything (bp-studio-bar.tsx), the
@@ -26,6 +26,7 @@ const ROOMS: readonly BpNavKind[] = [
 const UNDER_MORE: readonly BpNavKind[] = [
   "discover",
   "collections",
+  "more-downloads",
   "more-books",
   "more-audiobooks",
   "more-calendar",
@@ -57,15 +58,19 @@ export function bpBarPlaces(
   order: readonly string[],
   allRooms: readonly BpNavKind[],
 ): BpBarPlaces {
-  const own = ROOMS.filter((kind) => open.includes(kind));
-  const moved = own
-    .filter((kind) => order.includes(kind))
-    .sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  const rooms = own.map((kind) => (order.includes(kind) ? (moved.shift() ?? kind) : kind));
+  const rooms = bpInOrder(
+    ROOMS.filter((kind) => open.includes(kind)),
+    order,
+  );
   const placed = new Set<BpNavKind>([...ROOMS, ...UNDER_MORE, "search", "settings", "more"]);
   const more = [
-    ...UNDER_MORE.filter((kind) => open.includes(kind)),
-    ...[...new Set(open)].filter((kind) => !placed.has(kind)),
+    ...bpInOrder(
+      [
+        ...UNDER_MORE.filter((kind) => open.includes(kind)),
+        ...[...new Set(open)].filter((kind) => !placed.has(kind)),
+      ],
+      order,
+    ),
     ...open.filter((kind) => kind === "settings"),
     ...open.filter((kind) => kind === "more" && allRooms.some((room) => !open.includes(room))),
   ];

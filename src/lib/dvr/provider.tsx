@@ -1,8 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { isAndroidTv } from "@/lib/platform";
 import { keepRecording } from "./finished";
-import type { DvrSession, DvrStartArgs } from "./types";
+import { publishPlans } from "./planned";
+import type { DvrPlan, DvrSession, DvrStartArgs } from "./types";
 
 const IS_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -14,13 +16,46 @@ type DvrContextValue = {
   trash: (path: string) => Promise<void>;
   defaultDir: () => Promise<string>;
   dismiss: (id: string) => void;
+  /** Shows still to be recorded, soonest first. Always empty on desktop. */
+  plans: DvrPlan[];
+  plan: (plan: DvrPlan) => Promise<void>;
+  unplan: (id: string) => Promise<void>;
 };
 
 const DvrContext = createContext<DvrContextValue | null>(null);
 
+/** What ended while the page was not there goes into its list, and is then forgotten by Rust. */
+async function collectEnded(): Promise<void> {
+  const ended = await invoke<DvrSession[]>("dvr_ended", { seen: [] });
+  if (ended.length === 0) return;
+  for (const session of ended) keepRecording(session);
+  await invoke("dvr_ended", { seen: ended.map((session) => session.id) });
+}
+
 export function DvrProvider({ children }: { children: ReactNode }) {
   const [sessions, setSessions] = useState<DvrSession[]>([]);
   const [terminal, setTerminal] = useState<DvrSession[]>([]);
+  const [plans, setPlans] = useState<DvrPlan[]>([]);
+  useEffect(() => publishPlans(plans), [plans]);
+
+  // A TV records in Rust, which goes on while the page sleeps or is gone.
+  useEffect(() => {
+    if (!IS_TAURI || !isAndroidTv()) return;
+    let stopped = false;
+    let unlisten: UnlistenFn | null = null;
+    void listen<DvrPlan[]>("dvr://plans", (e) => setPlans(e.payload)).then((u) => {
+      if (stopped) u();
+      else unlisten = u;
+    });
+    void invoke<DvrPlan[]>("dvr_plans")
+      .then((list) => !stopped && setPlans(list))
+      .catch(() => {});
+    void collectEnded().catch(() => {});
+    return () => {
+      stopped = true;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     if (!IS_TAURI) return;
@@ -52,6 +87,7 @@ export function DvrProvider({ children }: { children: ReactNode }) {
     listen<DvrSession>("dvr://done", (e) => {
       setSessions((prev) => prev.filter((s) => s.id !== e.payload.id));
       keepRecording(e.payload);
+      if (isAndroidTv()) void collectEnded().catch(() => {});
       setTerminal((prev) => [...prev.filter((s) => s.id !== e.payload.id), e.payload]);
     })
       .then((u) => unlisteners.push(u))
@@ -59,6 +95,7 @@ export function DvrProvider({ children }: { children: ReactNode }) {
     listen<DvrSession>("dvr://error", (e) => {
       setSessions((prev) => prev.filter((s) => s.id !== e.payload.id));
       keepRecording(e.payload);
+      if (isAndroidTv()) void collectEnded().catch(() => {});
       setTerminal((prev) => [...prev.filter((s) => s.id !== e.payload.id), e.payload]);
     })
       .then((u) => unlisteners.push(u))
@@ -88,6 +125,9 @@ export function DvrProvider({ children }: { children: ReactNode }) {
     return invoke<string>("dvr_default_dir");
   }, []);
 
+  const plan = useCallback((next: DvrPlan) => invoke<void>("dvr_plan_add", { plan: next }), []);
+  const unplan = useCallback((id: string) => invoke<void>("dvr_plan_remove", { id }), []);
+
   const dismiss = useCallback((id: string) => {
     setTerminal((prev) => prev.filter((s) => s.id !== id));
   }, []);
@@ -95,7 +135,20 @@ export function DvrProvider({ children }: { children: ReactNode }) {
   const all = [...sessions, ...terminal];
 
   return (
-    <DvrContext.Provider value={{ sessions: all, start, stop, reveal, trash, defaultDir, dismiss }}>
+    <DvrContext.Provider
+      value={{
+        sessions: all,
+        start,
+        stop,
+        reveal,
+        trash,
+        defaultDir,
+        dismiss,
+        plans,
+        plan,
+        unplan,
+      }}
+    >
       {children}
     </DvrContext.Provider>
   );

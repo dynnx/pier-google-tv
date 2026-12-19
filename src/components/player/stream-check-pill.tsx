@@ -13,6 +13,7 @@ export function StreamCheckPill({
   compact,
   live,
   unplayable,
+  reason,
 }: {
   variant: Variant;
   visible: boolean;
@@ -22,6 +23,8 @@ export function StreamCheckPill({
   live?: boolean;
   /** The device has no decoder for this video; loading again cannot help. */
   unplayable?: boolean;
+  /** Why it failed, when the player knows. */
+  reason?: string | null;
 }) {
   const t = useT();
   const kid = useActiveKid();
@@ -67,7 +70,7 @@ export function StreamCheckPill({
             title: t("Stream failed to load"),
             sub: unplayable
               ? t("This device can't play this video format. Try a 1080p source.")
-              : t("Try a different source."),
+              : reason || t("Try a different source."),
             icon: AlertCircle,
             accent: "#ef4444",
           };

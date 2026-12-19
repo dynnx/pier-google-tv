@@ -251,7 +251,7 @@ class ThemeErrorBoundary extends Component<
   }
   componentDidCatch(err: unknown, info: ErrorInfo) {
     console.error(
-      "[Harbor] Theme render failed, falling back to default chrome",
+      "[Pier] Theme render failed, falling back to default chrome",
       err,
       info.componentStack,
     );

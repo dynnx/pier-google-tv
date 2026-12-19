@@ -5,6 +5,7 @@ import type { HoldSpeed } from "./hooks/use-hold-speed";
 import { StreamSwitcher } from "@/components/player/stream-switcher";
 import { StreamCheckPill } from "@/components/player/stream-check-pill";
 import { cannotDecode } from "@/lib/player/exo-video";
+import { youtubeFrameId } from "@/lib/player/youtube-frame";
 import { AdReportButton } from "@/components/player/ad-report-button";
 import { XrayOverlay } from "@/components/player/xray/xray-overlay";
 import { BufferingIndicator } from "@/components/player/buffering-indicator";
@@ -545,6 +546,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
           compact={p.mpvEmbedWindowsActive}
           live={p.liveOverlay.isLive}
           unplayable={cannotDecode(p.snap.errorMessage)}
+          reason={youtubeFrameId(p.liveUrl) ? p.snap.errorMessage : null}
           onDismiss={
             p.streamPillVariant === "check"
               ? () => p.setStreamCheckOpen(false)

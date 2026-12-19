@@ -63,7 +63,7 @@ export function BpTogetherLobby({ onCode, onRelay }: { onCode: () => void; onRel
       <div data-bp-row data-bp-rail-row={rows++} style={ROW_FLUSH}>
         <TogetherTile
           icon={<Radio {...ICON} />}
-          title={isPublicRelay(relay) ? t("Harbor's public relay") : t("Your own relay")}
+          title={isPublicRelay(relay) ? t("The public relay") : t("Your own relay")}
           note={t("Friends need the same relay. An invite link sets it for them.")}
           value={relayHost(relay)}
           restoreKey="together:relay"

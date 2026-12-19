@@ -444,6 +444,13 @@ const zh: Record<string, string> = {
   ...readerPlugins,
   ...menuPosition,
   ...googleTvStudio,
+  ...googleTvLink,
+  ...googleTvOffline,
+  ...worksWith,
+  ...community,
+  ...homeOnTv,
+  ...youtubePlayer,
+  ...googleTvBooks,
 };
 
 export default zh;
@@ -456,3 +463,10 @@ import videoSites from "./zh/video-sites";
 import readerPlugins from "./zh/reader-plugins";
 import menuPosition from "./zh/menu-position";
 import googleTvStudio from "./zh/google-tv-studio";
+import googleTvLink from "./zh/google-tv-link";
+import googleTvOffline from "./zh/google-tv-offline";
+import worksWith from "./zh/works-with";
+import community from "./zh/community";
+import homeOnTv from "./zh/home-on-tv";
+import youtubePlayer from "./zh/youtube-player";
+import googleTvBooks from "./zh/google-tv-books";

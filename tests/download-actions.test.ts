@@ -111,7 +111,9 @@ function harness(initial: DownloadItem[] = []) {
         };
       },
     },
-    "@/lib/platform": { isWindowsDesktop: () => true },
+    "./tv-queue": { nextInQueue: () => null, plainProblem: () => null },
+    "./tv-torrent": { prepareTorrentDownload: async () => null },
+    "@/lib/platform": { isAndroidTv: () => false, isWindowsDesktop: () => true },
     "@/lib/torrent/local-engine": {
       localEngineStreamRef: () => null,
       pauseTorrentUsage: () => {},

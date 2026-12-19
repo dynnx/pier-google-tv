@@ -57,6 +57,7 @@ import {
   BpLive,
   BpManga,
   BpMangaSearch,
+  BpMangaLists,
   BpMangaSources,
   BpMangaTitle,
   BpMore,
@@ -69,6 +70,8 @@ import {
   BpSites,
   BpAudiobooks,
   BpBooks,
+  BpDownloads,
+  BpOfflineSwitch,
   BpPhone,
   BpMovies,
   BpPerson,
@@ -136,6 +139,7 @@ const HINTS: Record<string, BpAction[]> = {
   manga: ["select", "back", "tabs"],
   "manga-search": ["select", "back"],
   "manga-sources": ["select", "back"],
+  "manga-lists": ["select", "back"],
   "manga-title": ["select", "back"],
   more: ["select", "back", "tabs"],
   "more-kids": ["select", "back"],
@@ -147,6 +151,7 @@ const HINTS: Record<string, BpAction[]> = {
   "more-extensions": ["select", "back"],
   "more-sites": ["select", "back"],
   "more-audiobooks": ["select", "back"],
+  "more-downloads": ["select", "back"],
   "more-books": ["select", "back"],
   settings: ["select", "back", "tabs"],
 };
@@ -608,7 +613,13 @@ export function BigPictureShell() {
           >
             <Suspense fallback={<BpRouteFallback />}>
               {route.kind === "home" &&
-                (kid ? <BpKids onSelect={openDetail} /> : <BpHome onSelect={openDetail} />)}
+                (kid ? (
+                  <BpKids onSelect={openDetail} />
+                ) : (
+                  <BpOfflineSwitch first="video">
+                    <BpHome onSelect={openDetail} />
+                  </BpOfflineSwitch>
+                ))}
               {route.kind === "anime" && <BpAnime onSelect={openDetail} />}
               {route.kind === "shows" && <BpShows onSelect={openDetail} />}
               {route.kind === "movies" && <BpMovies onSelect={openDetail} />}
@@ -670,9 +681,14 @@ export function BigPictureShell() {
               )}
               {route.kind.startsWith("manga") && (
                 <BpLocked tab="manga">
-                  {route.kind === "manga" && <BpManga />}
+                  {route.kind === "manga" && (
+                    <BpOfflineSwitch first="manga">
+                      <BpManga />
+                    </BpOfflineSwitch>
+                  )}
                   {route.kind === "manga-search" && <BpMangaSearch />}
                   {route.kind === "manga-sources" && <BpMangaSources />}
+                  {route.kind === "manga-lists" && <BpMangaLists />}
                   {route.kind === "manga-title" && (
                     <BpMangaTitle listing={route.listing} resume={route.resume} />
                   )}
@@ -688,9 +704,12 @@ export function BigPictureShell() {
               {route.kind === "more-extensions" && <BpExtensions />}
               {route.kind === "more-sites" && <BpSites />}
               {route.kind === "more-audiobooks" && <BpAudiobooks />}
+              {route.kind === "more-downloads" && <BpDownloads />}
               {route.kind === "more-books" && (
                 <BpLocked tab="manga">
-                  <BpBooks />
+                  <BpOfflineSwitch first="book">
+                    <BpBooks />
+                  </BpOfflineSwitch>
                 </BpLocked>
               )}
               {route.kind === "settings" && (

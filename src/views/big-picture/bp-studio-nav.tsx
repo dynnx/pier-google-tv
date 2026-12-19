@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Clapperboard,
   Compass,
+  Download,
   Ellipsis,
   Globe,
   Headphones,
@@ -30,7 +31,13 @@ import { goBigPictureTab, type BigPictureTabKind } from "@/lib/big-picture";
 import type { LockableTab } from "@/lib/parental";
 import { useHasBooks } from "./books/bp-books-state";
 import { bpBarPlaces } from "./bp-bar-style";
-import { bpMenuOrder, bpMenuPlaces, type BpMenuGroupId, type BpNavKind } from "./bp-studio-places";
+import {
+  bpMenuOrder,
+  bpMenuPlaces,
+  bpNavId,
+  type BpMenuGroupId,
+  type BpNavKind,
+} from "./bp-studio-places";
 import { visibleTabs, type BpTabGate } from "./bp-top-bar";
 
 // What the two Studio menus show: the floating panel (bp-studio-rail.tsx, pages in
@@ -104,19 +111,21 @@ const ICONS: Partial<Record<BpNavKind, LucideIcon>> = {
   "more-extensions": Puzzle,
   "more-audiobooks": Headphones,
   "more-together": UsersRound,
+  "more-downloads": Download,
   "more-phone": Smartphone,
   "more-account": UserRound,
   settings: Settings,
 };
 
 // Hidden and locked the way the desktop item they mirror is. Each stays open under More.
-const ROOMS: { kind: BpNavKind; label: string; navId?: string; lock?: LockableTab }[] = [
+const ROOMS: { kind: BpNavKind; label: string; lock?: LockableTab }[] = [
   { kind: "more-kids", label: "Kids" },
   { kind: "more-sites", label: "Video sites" },
-  { kind: "more-books", label: "Books", navId: "ebook" },
+  { kind: "more-books", label: "Books", },
   { kind: "more-audiobooks", label: "Audiobooks" },
-  { kind: "more-calendar", label: "Calendar", navId: "calendar", lock: "calendar" },
-  { kind: "more-addons", label: "Add-ons", navId: "addons", lock: "addons" },
+  { kind: "more-downloads", label: "Downloads" },
+  { kind: "more-calendar", label: "Calendar", lock: "calendar" },
+  { kind: "more-addons", label: "Add-ons", lock: "addons" },
   { kind: "more-extensions", label: "Extensions" },
   { kind: "more-together", label: "Watch together" },
   { kind: "more-phone", label: "Phone remote" },
@@ -165,7 +174,7 @@ export function useBpStudioMenu(gate: BpTabGate): BpStudioMenu {
     for (const tab of visibleTabs(gate)) labels.set(tab.kind, tab.label);
     for (const room of ROOMS) {
       if (room.kind === "more-books" && !books) continue;
-      if (room.navId && gate.navHidden.includes(room.navId)) continue;
+      if (gate.navHidden.includes(bpNavId(room.kind))) continue;
       if (gate.locked && room.lock && gate.hiddenTabs[room.lock]) continue;
       labels.set(room.kind, room.label);
     }
@@ -173,7 +182,7 @@ export function useBpStudioMenu(gate: BpTabGate): BpStudioMenu {
     // The two pages that share their group's name.
     if (labels.has("library")) labels.set("library", "My Library");
     if (labels.has("more")) labels.set("more", "See all");
-    const places = bpMenuPlaces([...labels.keys()]);
+    const places = bpMenuPlaces([...labels.keys()], gate.navOrder);
     const entries = (kinds: BpNavKind[]): BpNavEntry[] =>
       kinds.map((kind) => ({ kind, label: labels.get(kind) ?? "", icon: bpNavIcon(kind) }));
     const groups: BpStudioMenu["groups"] = [

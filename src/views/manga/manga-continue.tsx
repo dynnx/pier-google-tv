@@ -244,7 +244,11 @@ function ContinueCard({
           </p>
           {!busy && (entry.titleStatus === "caught-up" || entry.completed) ? (
             <p className="mt-1.5 text-[14px] font-semibold text-accent">
-              {entry.titleStatus === "caught-up" ? t("Caught up") : t("Chapter read")}
+              {entry.titleStatus === "caught-up"
+                ? t("Caught up")
+                : entry.chapterId
+                  ? t("Chapter read")
+                  : entry.chapterLabel}
             </p>
           ) : entry.upNext && !busy ? (
             <p className="mt-1.5 text-[14px] font-semibold text-accent">
@@ -254,7 +258,9 @@ function ContinueCard({
             <p className="text-[12.5px] text-ink-muted">
               {busy
                 ? t("Opening…")
-                : t("{label} · page {page}/{total}", {
+                : !entry.chapterId
+                  ? entry.chapterLabel
+                  : t("{label} · page {page}/{total}", {
                     label: entry.chapterLabel,
                     page: entry.page,
                     total: entry.totalPages,

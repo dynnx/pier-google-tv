@@ -18,6 +18,8 @@ mod diagnostics;
 mod download;
 mod download_file_policy;
 mod download_files;
+#[cfg(any(mobile, test))]
+mod backup_desk;
 mod ebook_tts;
 mod fonts;
 mod gamepad;
@@ -54,10 +56,13 @@ mod stream_proxy;
 mod streams;
 mod stremio_auth;
 mod subtitle_credentials;
+mod saved_subtitles;
+mod tape;
 mod temp_prune;
 mod thumb_cache;
 mod torrent_engine;
 mod transcode;
+mod tv_disk;
 mod web_server;
 
 // Desktop-only. Each of these either drives a window, drives a tray or menu,

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Star, Tv } from "lucide-react";
+import { planId } from "@/lib/dvr/tv-plan";
 import { useFavorites } from "@/lib/iptv/favorites";
 import type { EpgProgram, IptvChannel } from "@/lib/iptv/types";
 import { channelNumber } from "@/views/live/live-home/now-format";
@@ -232,6 +233,7 @@ export function BpGuideRow({
               focused={held === cell.startMs}
               title={cell.program?.title ?? ""}
               channelName={label.name}
+              plan={cell.program ? planId(row.channel.id, cell.program.startMs) : undefined}
               onPlay={() => onPlay(row.channel, cell.program)}
             />
           ))}

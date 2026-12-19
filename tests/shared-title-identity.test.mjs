@@ -369,6 +369,8 @@ function mangaApiFixture(hasSource) {
         ensureMangaSources: async () => {},
         aggregateSubProviders: () => (hasSource ? [provider] : []),
         activeMangaSourceId: () => "reader",
+        isComicTitle: () => false,
+        providerById: () => provider,
         activeMangaProvider: () => provider,
       },
       "./sources/aggregate": {

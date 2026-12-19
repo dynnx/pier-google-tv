@@ -7,7 +7,9 @@ import type { PlayEpisode, PlayerStreamRef } from "@/lib/view";
 import { pickCompletedTorrentDownload } from "./completed-torrent-match";
 import { buildDefaultFilename, sanitizeName } from "./filename";
 import { startDownload, type DownloadHandle } from "./video-download";
-import { isWindowsDesktop } from "@/lib/platform";
+import { isAndroidTv, isWindowsDesktop } from "@/lib/platform";
+import { nextInQueue, plainProblem, type DownloadWait } from "./tv-queue";
+import { prepareTorrentDownload } from "./tv-torrent";
 import {
   localEngineStreamRef,
   pauseTorrentUsage,
@@ -53,6 +55,13 @@ export type DownloadItem = {
   canPause?: boolean;
   /** Headers stay in memory; this flag prevents an incomplete restart after relaunch. */
   requiresHeaders?: boolean;
+  /** Only on a TV: what a "downloading" item is waiting for, null while it moves. */
+  waiting?: DownloadWait | null;
+  /** Only on a TV, where a download goes on by itself after a restart. */
+  headers?: Record<string, string>;
+  trackers?: string[];
+  /** Subtitles were looked for once this was saved. */
+  subtitlesTried?: boolean;
 };
 
 export type ManagedDownloadProgress = {
@@ -89,8 +98,13 @@ type EnqueueArgs = {
   sourceRef?: PlayerStreamRef | null;
   url: string;
   headers?: Record<string, string> | null;
+  /** Where the torrent engine finds others, to pick a torrent up again after a restart. */
+  trackers?: string[];
   destinationPath?: string | null;
 };
+
+// See tv-queue.ts for how a TV saves.
+const ON_TV = isAndroidTv();
 
 const items = new Map<string, DownloadItem>();
 const handles = new Map<string, DownloadHandle>();
@@ -134,7 +148,17 @@ function hydrate() {
     if (!Array.isArray(arr)) return;
     for (const d of arr) {
       if (!d || typeof d.id !== "string" || typeof d.path !== "string") continue;
-      const status = d.status === "downloading" || d.status === "paused" ? "interrupted" : d.status;
+      const stopped = d.status === "downloading" || d.status === "paused";
+      if (ON_TV && stopped && d.kind !== "ebook") {
+        items.set(d.id, {
+          ...d,
+          waiting: d.status === "downloading" ? "queue" : null,
+          bytesPerSec: 0,
+        });
+        if (d.headers) requestHeaders.set(d.id, d.headers);
+        continue;
+      }
+      const status = stopped ? "interrupted" : d.status;
       items.set(d.id, { ...d, status, bytesPerSec: 0 });
     }
     snapshot = [...items.values()].sort((a, b) => b.startedAt - a.startedAt);
@@ -172,10 +196,15 @@ async function resolveDir(): Promise<string> {
 async function pathTaken(path: string): Promise<boolean> {
   for (const d of items.values()) if (d.path === path) return true;
   try {
-    return await exists(path);
+    return await fileThere(path);
   } catch {
     return false;
   }
+}
+
+// The file plugin may not look at a TV's USB stick; Pier's own command may.
+async function fileThere(path: string): Promise<boolean> {
+  return ON_TV ? (await inspectFile(path)).exists : exists(path);
 }
 
 async function uniquePath(path: string): Promise<string> {
@@ -205,7 +234,7 @@ function randomId(): string {
 function reconcileEngineSelection(hash: string): void {
   const wanted = new Set<number>();
   for (const d of items.values()) {
-    if (d.status !== "downloading") continue;
+    if (d.status !== "downloading" || d.waiting === "queue") continue;
     const ref = localEngineStreamRef(d.url);
     if (ref && ref.infoHash.toLowerCase() === hash) wanted.add(ref.fileIdx);
   }
@@ -255,7 +284,7 @@ export async function completedTorrentDownloadFor(
     hint,
   );
   if (!match) return null;
-  return (await exists(match.path).catch(() => false)) ? match : null;
+  return (await fileThere(match.path).catch(() => false)) ? match : null;
 }
 
 export async function completedDownloadFor(
@@ -271,7 +300,7 @@ export async function completedDownloadFor(
     })
     .sort((a, b) => b.startedAt - a.startedAt);
   for (const item of candidates) {
-    if (await exists(item.path).catch(() => false)) return item;
+    if (await fileThere(item.path).catch(() => false)) return item;
   }
   return null;
 }
@@ -324,6 +353,7 @@ export async function enqueueDownload(args: EnqueueArgs): Promise<string> {
   const path =
     destinationPath ??
     (await uniquePath(dir ? `${dir}${dir.endsWith(sep()) ? "" : sep()}${filename}` : filename));
+  if (ON_TV) dropFailed(meta.id, episode);
   const id = randomId();
   const item: DownloadItem = {
     id,
@@ -352,14 +382,98 @@ export async function enqueueDownload(args: EnqueueArgs): Promise<string> {
     kind: "video",
     canPause: true,
     requiresHeaders: !!headers && Object.keys(headers).length > 0,
+    ...(ON_TV && {
+      waiting: "queue" as const,
+      headers: headers ?? undefined,
+      trackers: args.trackers,
+    }),
   };
   items.set(id, item);
   sessionSources.add(id);
   if (headers && Object.keys(headers).length > 0) requestHeaders.set(id, headers);
   rebuild();
 
-  beginDownload(id);
+  if (ON_TV) runQueue();
+  else beginDownload(id);
   return id;
+}
+
+/** Choosing a title again replaces the try that failed. */
+function dropFailed(metaId: string, episode: PlayEpisode | undefined): void {
+  for (const d of [...items.values()]) {
+    if (d.metaId !== metaId || d.kind === "ebook") continue;
+    if (d.season !== (episode?.season ?? null) || d.episode !== (episode?.episode ?? null)) continue;
+    if (d.status !== "error" && d.status !== "canceled" && d.status !== "interrupted") continue;
+    void removeDownload(d.id).catch(() => {});
+  }
+}
+
+let preparing = false;
+
+/** Starts the next one when nothing else is being saved. */
+function runQueue(): void {
+  if (!ON_TV || preparing) return;
+  for (const id of handles.keys()) if (items.get(id)?.kind !== "ebook") return;
+  const next = nextInQueue(items.values());
+  if (!next || removing.has(next.id)) return;
+  preparing = true;
+  void prepareOnTv(next)
+    .then((ready) => {
+      const current = items.get(next.id);
+      if (!ready || current?.status !== "downloading" || removing.has(next.id)) return;
+      beginDownload(next.id);
+    })
+    .finally(() => {
+      preparing = false;
+      if (handles.size === 0 && [...items.values()].some((d) => d.waiting === "queue")) {
+        setTimeout(runQueue, 0);
+      }
+    });
+}
+
+// After a restart a torrent has to be added to the engine again, which may also
+// listen on another port. A stick that is out is worth waiting for.
+async function prepareOnTv(item: DownloadItem): Promise<boolean> {
+  const slash = item.path.lastIndexOf("/");
+  const folder = item.path.slice(0, slash) || "/";
+  if (!(await invoke("storage_room", { path: folder }).catch(() => null))) {
+    patch(item.id, { waiting: "storage" });
+    return false;
+  }
+  const torrent = downloadTorrentRef(item);
+  if (!torrent) return true;
+  const answer = await prepareTorrentDownload(torrent, item.trackers ?? []);
+  if (items.get(item.id)?.status !== "downloading") return false;
+  if ("url" in answer) {
+    patch(item.id, { url: answer.url });
+    return true;
+  }
+  if (answer.problem === "wait") patch(item.id, { waiting: "network" });
+  else patch(item.id, { status: "error", error: plainProblem(answer.problem), waiting: null });
+  return false;
+}
+
+const TRY_AGAIN_MS = 60_000;
+
+/** Goes on with what was left when Pier closed, and keeps trying what is stuck. */
+export function startDownloadQueue(): () => void {
+  if (!ON_TV) return () => {};
+  runQueue();
+  const timer = setInterval(runQueue, TRY_AGAIN_MS);
+  window.addEventListener("online", runQueue);
+  return () => {
+    clearInterval(timer);
+    window.removeEventListener("online", runQueue);
+  };
+}
+
+export function markSubtitlesTried(id: string): void {
+  if (items.has(id)) patch(id, { subtitlesTried: true });
+}
+
+/** A USB stick came or went. */
+export function storageChanged(): void {
+  runQueue();
 }
 
 export function enqueueManagedDownload(args: ManagedDownloadArgs): string {
@@ -458,6 +572,7 @@ function beginDownload(id: string): void {
   const item = items.get(id);
   if (!item || handles.has(id)) return;
   retainDownloadTorrent(item);
+  if (ON_TV) patch(id, { waiting: null });
   speed.set(id, { bytes: item.receivedBytes, at: Date.now() });
   const handle = startDownload(
     id,
@@ -476,6 +591,9 @@ function beginDownload(id: string): void {
         totalBytes: p.totalBytes,
         ratio: p.ratio,
         ...(bps > 0 ? { bytesPerSec: bps } : {}),
+        ...(ON_TV && { waiting: p.waiting ?? null }),
+        ...(ON_TV && p.waiting && { bytesPerSec: 0 }),
+        ...(p.path && { path: p.path }),
       });
     },
     requestHeaders.get(id),
@@ -489,10 +607,17 @@ function beginDownload(id: string): void {
         patch(id, { status: "canceled", bytesPerSec: 0 });
         return;
       }
+      const message = e instanceof Error ? e.message : "Download failed";
+      if (ON_TV && message === "network") {
+        if (items.get(id)?.status === "downloading")
+          patch(id, { waiting: "network", bytesPerSec: 0 });
+        return;
+      }
       patch(id, {
         status: "error",
-        error: e instanceof Error ? e.message : "Download failed",
+        error: (ON_TV && plainProblem(message)) || message,
         bytesPerSec: 0,
+        waiting: null,
       });
     })
     .finally(() => {
@@ -500,7 +625,8 @@ function beginDownload(id: string): void {
       if (completions.get(id) === completion) completions.delete(id);
       speed.delete(id);
       const current = items.get(id);
-      if (current?.status !== "paused") {
+      const goesOn = current?.status === "paused" || !!current?.waiting;
+      if (!goesOn) {
         if (current?.status === "done") {
           requestHeaders.delete(id);
           sessionSources.delete(id);
@@ -508,6 +634,7 @@ function beginDownload(id: string): void {
         if (current) releaseDownloadTorrent(current);
       }
       reconcileFromUrl(item.url);
+      runQueue();
     });
   completions.set(id, completion);
 }
@@ -515,7 +642,7 @@ function beginDownload(id: string): void {
 export function cancelDownload(id: string): void {
   const item = items.get(id);
   if (!item || (item.status !== "downloading" && item.status !== "paused")) return;
-  const wasPaused = item.status === "paused";
+  const wasPaused = item.status === "paused" || (ON_TV && !handles.has(id));
   patch(id, { status: "canceled", canceledAt: Date.now(), bytesPerSec: 0 });
   managedControllers.get(id)?.abort();
   handles.get(id)?.abort();
@@ -531,11 +658,11 @@ export function pauseDownload(id: string): void {
     removing.has(id) ||
     item.canPause === false ||
     item.status !== "downloading" ||
-    !handle
+    (!handle && !ON_TV)
   )
     return;
-  patch(id, { status: "paused", bytesPerSec: 0 });
-  handle.abort();
+  patch(id, { status: "paused", bytesPerSec: 0, waiting: null });
+  handle?.abort();
   const engine = downloadTorrentRef(item);
   if (engine) pauseTorrentUsage(engine.infoHash, torrentOwnerId(id));
 }
@@ -545,6 +672,11 @@ export async function resumeDownload(id: string): Promise<void> {
   await completions.get(id);
   if (removing.has(id) || items.get(id)?.status !== "paused" || handles.has(id)) return;
   patch(id, { status: "downloading", error: null, bytesPerSec: 0 });
+  if (ON_TV) {
+    patch(id, { waiting: "queue" });
+    runQueue();
+    return;
+  }
   beginDownload(id);
   const url = items.get(id)?.url;
   if (url) reconcileFromUrl(url);
@@ -559,7 +691,9 @@ function isPrintReceipt(item: DownloadItem): boolean {
 }
 
 function retrySourceAvailable(item: DownloadItem): boolean {
-  if (item.kind === "ebook" || downloadTorrentRef(item)) return false;
+  if (item.kind === "ebook") return false;
+  if (ON_TV) return true;
+  if (downloadTorrentRef(item)) return false;
   if (!/^https?:\/\//i.test(item.url)) return false;
   return sessionSources.has(item.id) || item.requiresHeaders === false;
 }
@@ -573,7 +707,7 @@ export function downloadCapabilities(id: string) {
     busy,
     play: !busy && file && item.kind !== "ebook",
     reveal: !busy && file,
-    pause: !busy && item.status === "downloading" && item.canPause !== false && handles.has(id),
+    pause: !busy && item.status === "downloading" && item.canPause !== false && (ON_TV || handles.has(id)),
     resume: !busy && item.status === "paused" && item.kind !== "ebook",
     cancel: !busy && (item.status === "downloading" || item.status === "paused"),
     retry:
@@ -592,7 +726,10 @@ export async function retryDownload(id: string): Promise<void> {
   if (!downloadCapabilities(id)?.retry || handles.has(id))
     throw new Error("This download has changed. Try again.");
   patch(id, { status: "downloading", error: null, bytesPerSec: 0 });
-  beginDownload(id);
+  if (ON_TV) {
+    patch(id, { waiting: "queue" });
+    runQueue();
+  } else beginDownload(id);
 }
 
 type DownloadFileInfo = { exists: boolean; isFile: boolean; canonicalPath: string | null };
@@ -648,6 +785,12 @@ function filePaths(item: DownloadItem): string[] {
 function pathKey(path: string): string {
   const normalized = path.replace(/\\/g, "/");
   return isWindowsDesktop() ? normalized.toLowerCase() : normalized;
+}
+
+/** A film saved in pieces has files next to its list, and any video may have subtitles there. */
+async function removeBeside(path: string): Promise<void> {
+  if (path.endsWith(".m3u8")) await invoke("dvr_trash", { path });
+  await invoke("subtitles_forget", { video: path }).catch(() => {});
 }
 
 async function removeEmptyTitleFolder(item: DownloadItem): Promise<void> {
@@ -744,6 +887,7 @@ export async function removeDownload(
       });
       deletedFiles++;
     }
+    if (ON_TV) await removeBeside(current.path);
     try {
       validateDownloadScope(id, options);
       // Keep the row and its retry state until its removal is durably acknowledged.

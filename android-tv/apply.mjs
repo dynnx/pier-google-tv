@@ -47,6 +47,39 @@ edit(join(main, "AndroidManifest.xml"), [
     "    <application\n",
     '    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />\n\n    <application\n',
   ],
+  // Lets the page know when the connection drops and comes back.
+  [
+    "ACCESS_NETWORK_STATE",
+    "    <application\n",
+    '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n\n    <application\n',
+  ],
+  // HarborKeep.kt goes on saving and recording while another app is open.
+  [
+    "FOREGROUND_SERVICE_DATA_SYNC",
+    "    <application\n",
+    `    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application
+`,
+  ],
+  [
+    ".HarborKeep",
+    "        <provider\n",
+    `        <service
+            android:name=".HarborKeep"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <provider
+`,
+  ],
+  [
+    "android:supportsPictureInPicture",
+    '            android:launchMode="singleTask"\n',
+    '            android:launchMode="singleTask"\n            android:supportsPictureInPicture="true"\n',
+  ],
   [
     "android.hardware.touchscreen",
     "    <application\n",

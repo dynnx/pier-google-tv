@@ -59,6 +59,7 @@ import {
   chapterSourceIdFromId,
 } from "@/lib/manga/chapter-identity";
 import { isCatalogueId, type SourceAnswer } from "@/lib/manga/catalogue-title";
+import { hasCarriedChapter, settleCarriedPlace } from "@/lib/manga/read-through";
 import { placesFor } from "@/lib/manga/reading-links";
 import {
   mangaReadingLanguage,
@@ -508,9 +509,10 @@ export function MangaDetail({
       !chapters.length
     )
       return;
-    const next = reconcileTitleProgress(progress, chapters, detail, muInfo?.completed, (c) =>
-      c.chapter == null ? (c.title ?? t("Oneshot")) : t("Chapter {n}", { n: c.chapter }),
-    );
+    const label = (c: MangaChapter) =>
+      c.chapter == null ? (c.title ?? t("Oneshot")) : t("Chapter {n}", { n: c.chapter });
+    if (settleCarriedPlace(pid, progress, readable, chapters, label)) return;
+    const next = reconcileTitleProgress(progress, chapters, detail, muInfo?.completed, label);
     if (next) updateMangaTitleProgress(pid, next);
   }, [
     privateReading,
@@ -518,14 +520,16 @@ export function MangaDetail({
     detailPending,
     detail,
     progress,
+    readable,
     chapters,
     muInfo?.completed,
     pid,
   ]);
   const titleStatus = progress?.titleStatus;
   const canResume =
-    !!progress?.chapterId &&
+    !!progress &&
     !progress.completed &&
+    (!!progress.chapterId || hasCarriedChapter(progress, readable)) &&
     titleStatus !== "completed" &&
     titleStatus !== "caught-up";
   const coverage = useMemo(

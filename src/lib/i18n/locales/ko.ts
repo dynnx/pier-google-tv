@@ -455,6 +455,13 @@ const ko: Record<string, string> = {
   ...readerPlugins,
   ...menuPosition,
   ...googleTvStudio,
+  ...googleTvLink,
+  ...googleTvOffline,
+  ...worksWith,
+  ...community,
+  ...homeOnTv,
+  ...youtubePlayer,
+  ...googleTvBooks,
 };
 
 export default ko;
@@ -467,3 +474,10 @@ import videoSites from "./ko/video-sites";
 import readerPlugins from "./ko/reader-plugins";
 import menuPosition from "./ko/menu-position";
 import googleTvStudio from "./ko/google-tv-studio";
+import googleTvLink from "./ko/google-tv-link";
+import googleTvOffline from "./ko/google-tv-offline";
+import worksWith from "./ko/works-with";
+import community from "./ko/community";
+import homeOnTv from "./ko/home-on-tv";
+import youtubePlayer from "./ko/youtube-player";
+import googleTvBooks from "./ko/google-tv-books";

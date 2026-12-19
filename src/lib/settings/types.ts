@@ -3,6 +3,7 @@ import type { ControllerCursorId } from "@/lib/gamepad/cursor";
 import type { ThemeSettings } from "@/lib/theme";
 import type { CustomList } from "@/lib/lists/types";
 import type { SourceRow } from "@/lib/custom-sources";
+import type { HomeTile } from "@/lib/home-tiles";
 import type { CustomStreamFilter } from "@/lib/streams/custom-filters";
 import type { QualityLimit, SeasonPackChoice } from "@/lib/streams/limits";
 import type { ModernSort } from "@/lib/streams/modern-sort";
@@ -727,6 +728,8 @@ export type Settings = {
   sportsOnlyMyTeams: boolean;
   /** Notify 10 minutes before every game of a followed team. */
   sportsTeamReminders: boolean;
+  /** On a television: a banner when a followed game starts, scores or ends. */
+  sportsScoreAlerts: boolean;
   /** Scores and schedules need no provider; streams do. Off until asked for. */
   sportsWithoutProvider: boolean;
   hideSpoilers: boolean;
@@ -851,6 +854,9 @@ export type Settings = {
     addonNames?: boolean;
     /** Rows that start switched off and have been switched on. */
     shown?: string[];
+    /** A Home of the user's own making, and whether it is the one on show. */
+    tiles?: HomeTile[];
+    tilesOn?: boolean;
   };
   navCustomization: {
     order: string[];
@@ -958,6 +964,8 @@ export type Settings = {
     channels: { discord: boolean; telegram: boolean; desktop: boolean };
   }>;
   downloadDir: string;
+  /** Only on a TV that has it: Home during a video shrinks it into a corner. */
+  pipOnHome: boolean;
   downloadCreateFolders: boolean;
   ebookDownloadDir: string;
   ebookDownloadCreateFolders: boolean;

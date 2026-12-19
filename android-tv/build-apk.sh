@@ -38,8 +38,11 @@ targets=""
 for t in ${@:-armv7 aarch64}; do targets="$targets --target $t"; done
 apks=src-tauri/gen/android/app/build/outputs/apk
 # Gradle can keep an earlier build's native library and pack that one again.
-rm -rf src-tauri/gen/android/app/build build/android-tv
+rm -rf src-tauri/gen/android/app/build
 mkdir -p "$out"
+# Only the files built now: the other one stays.
+case "$targets" in *armv7*) rm -f "$out/Pier-GoogleTV.apk" ;; esac
+case "$targets" in *aarch64*) rm -f "$out/Pier-GoogleTV-64bit.apk" ;; esac
 
 # Keeps the folders of the computer it was built on out of the app.
 paths="target.'cfg(target_os = \"android\")'.rustflags=[\"--remap-path-prefix=$root=harbor\",\"--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo\"]"
@@ -58,4 +61,4 @@ sign() {
 }
 sign "$apks/arm/release/app-arm-release.apk" Pier-GoogleTV.apk
 sign "$apks/arm64/release/app-arm64-release.apk" Pier-GoogleTV-64bit.apk
-[ -n "$(ls "$out")" ] || stop "The build left no APK behind."
+[ -f "$apks/arm/release/app-arm-release.apk" ] || [ -f "$apks/arm64/release/app-arm64-release.apk" ] || stop "The build left no APK behind."

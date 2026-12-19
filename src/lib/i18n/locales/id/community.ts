@@ -1,0 +1,27 @@
+const community: Record<string, string> = {
+  "Community add-ons": "Addon komunitas",
+  "Made by other people, not by Pier.": "Dibuat oleh orang lain, bukan oleh Pier.",
+  "Search community add-ons": "Cari addon komunitas",
+  "My languages": "Bahasa saya",
+  "No answer from {names}.": "Tidak ada jawaban dari {names}.",
+  "{count} more in other languages": "{count} lagi dalam bahasa lain",
+  "Comics": "Komik",
+  "That extension isn't at its address any more.": "Ekstensi itu sudah tidak ada di alamatnya.",
+  "Free comics": "Komik gratis",
+  "Public domain comics from the Internet Archive.": "Komik domain publik dari Internet Archive.",
+  "Holds": "Berisi",
+  "Search comics": "Cari komik",
+  "No comics found": "Komik tidak ditemukan",
+  "Saved comics": "Komik tersimpan",
+  "No comics source is on.": "Tidak ada sumber komik yang aktif.",
+  "Manage sources": "Kelola sumber",
+  "Adding…": "Menambahkan…",
+  "No add-ons match": "Tidak ada addon yang cocok",
+  "Reading the list…": "Membaca daftar…",
+  "Movies and TV": "Film dan TV",
+  "Stremio add-ons": "Addon Stremio",
+  "If you have a link to one, add it here.": "Jika Anda punya tautannya, tambahkan di sini.",
+  "Nothing else to add here": "Tidak ada lagi yang bisa ditambahkan di sini",
+};
+
+export default community;

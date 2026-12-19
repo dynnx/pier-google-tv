@@ -1,7 +1,9 @@
 package app.harbor
 
 import android.annotation.SuppressLint
+import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.InputDevice
@@ -20,6 +22,7 @@ class MainActivity : TauriActivity() {
   private var link: HarborLink? = null
   private var cast: HarborCast? = null
   private var update: HarborUpdate? = null
+  private var tools: HarborTools? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -46,7 +49,7 @@ class MainActivity : TauriActivity() {
     webView.settings.loadWithOverviewMode = true
     webView.settings.mediaPlaybackRequiresUserGesture = false
     webView.setBackgroundColor(Color.BLACK)
-    player = HarborPlayer(this, webView)
+    player = HarborPlayer(this, webView).also { tools = HarborTools(this, webView, it) }
     link = HarborLink(this, webView)
     cast = HarborCast(this, webView)
     update = HarborUpdate(this, webView)
@@ -89,6 +92,23 @@ class MainActivity : TauriActivity() {
     if (on) window.addFlags(flag) else window.clearFlags(flag)
   }
 
+  override fun onUserLeaveHint() {
+    super.onUserLeaveHint()
+    tools?.leaving()
+  }
+
+  override fun onPictureInPictureModeChanged(small: Boolean, config: Configuration) {
+    super.onPictureInPictureModeChanged(small, config)
+    tools?.shrunk(small)
+  }
+
+  // Pausing also puts the page to sleep, which still keeps the place and starts
+  // the next episode while the picture is small.
+  override fun onPause() {
+    super.onPause()
+    if (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode) web?.onResume()
+  }
+
   override fun onStart() {
     super.onStart()
     link?.show(true)
@@ -109,6 +129,8 @@ class MainActivity : TauriActivity() {
     cast = null
     update?.stop()
     update = null
+    tools?.stop()
+    tools = null
     super.onDestroy()
   }
 }

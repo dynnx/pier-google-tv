@@ -36,7 +36,7 @@ export async function resolve(specifier, context, nextResolve) {
   // UiIcon consumes real SVG strings through Vite's ?raw import. Preserve that
   // asset boundary when exercising the same action renderer in Node tests.
   // Plugin runtimes travel the same way, as text for the sandbox.
-  if (sourcePath && /\.(?:svg|js)\?raw$/.test(specifier)) {
+  if (sourcePath && /\.(?:svg|js|md)\?raw$/.test(specifier)) {
     const rawPath = sourcePath.endsWith("?raw") ? sourcePath.slice(0, -4) : sourcePath;
     return { url: `${pathToFileURL(rawPath).href}?raw`, shortCircuit: true };
   }
@@ -58,7 +58,7 @@ export async function load(url, context, nextLoad) {
   if (url.endsWith(".css")) {
     return { format: "module", source: "export {};", shortCircuit: true };
   }
-  if (/\.(?:svg|js)\?raw$/.test(url)) {
+  if (/\.(?:svg|js|md)\?raw$/.test(url)) {
     const source = await readFile(fileURLToPath(new URL(url)), "utf8");
     return {
       format: "module",
